@@ -1,0 +1,116 @@
+erDiagram
+    Rol ||--o{ Kullanici : "atanir"
+    Kullanici |o--o| Personel : "eslesir"
+    Kullanici ||--o{ Rezervasyon : "olusturur"
+    Kullanici ||--o{ Odeme : "tahsil_eder"
+    Kullanici |o--o{ IslemLog : "kaydeder"
+
+    OdaTipi ||--o{ Oda : "tanimlar"
+    OdaTipi ||--o{ SezonFiyati : "fiyatlandirir"
+
+    Misafir ||--o{ Rezervasyon : "yapar"
+    Oda ||--o{ Rezervasyon : "rezerve_edilir"
+    Oda ||--o{ TemizlikKaydi : "temizlenir"
+
+    Rezervasyon ||--o| Konaklama : "donusur"
+    Personel ||--o{ Konaklama : "checkin_checkout_yapar"
+    Personel ||--o{ TemizlikKaydi : "gerceklestirir"
+
+    Konaklama ||--o{ KonaklamaHizmeti : "tuketir"
+    EkHizmet ||--o{ KonaklamaHizmeti : "icerir"
+    Konaklama ||--o{ Odeme : "odenir"
+
+    Rol {
+        int RolID PK
+        varchar RolAdi UK
+    }
+    Kullanici {
+        int KullaniciID PK
+        int RolID FK
+        varchar KullaniciAdi UK
+        varchar Eposta UK
+    }
+    Personel {
+        int PersonelID PK
+        int KullaniciID FK
+        char TCKimlikNo UK
+        varchar Departman
+        decimal Maas
+    }
+    OdaTipi {
+        int OdaTipiID PK
+        varchar TipAdi UK
+        tinyint Kapasite
+        decimal TabanFiyat
+    }
+    Oda {
+        int OdaID PK
+        int OdaTipiID FK
+        varchar OdaNo UK
+        varchar Durum
+    }
+    SezonFiyati {
+        int SezonFiyatiID PK
+        int OdaTipiID FK
+        date BaslangicTarihi
+        date BitisTarihi
+        decimal GecelikFiyat
+    }
+    Misafir {
+        int MisafirID PK
+        char TCKimlikNo UK
+        varchar Ad
+        varchar Soyad
+        varchar Eposta UK
+    }
+    Rezervasyon {
+        int RezervasyonID PK
+        varchar RezervasyonKodu UK
+        int MisafirID FK
+        int OdaID FK
+        date GirisTarihi
+        date CikisTarihi
+        varchar Durum
+    }
+    Konaklama {
+        int KonaklamaID PK
+        int RezervasyonID FK
+        datetime CheckInZamani
+        datetime CheckOutZamani
+        int CheckInPersonelID FK
+        int CheckOutPersonelID FK
+    }
+    EkHizmet {
+        int EkHizmetID PK
+        varchar HizmetAdi UK
+        varchar Kategori
+        decimal BirimFiyat
+    }
+    KonaklamaHizmeti {
+        int KonaklamaHizmetiID PK
+        int KonaklamaID FK
+        int EkHizmetID FK
+        int Adet
+        decimal UygulananBirimFiyat
+    }
+    Odeme {
+        int OdemeID PK
+        int KonaklamaID FK
+        int AlanKullaniciID FK
+        decimal Tutar
+        varchar OdemeYontemi
+    }
+    TemizlikKaydi {
+        int TemizlikKaydiID PK
+        int OdaID FK
+        int PersonelID FK
+        datetime TemizlikTarihi
+        varchar Durum
+    }
+    IslemLog {
+        bigint LogID PK
+        int KullaniciID FK
+        varchar TabloAdi
+        int KayitID
+        varchar IslemTipi
+    }
