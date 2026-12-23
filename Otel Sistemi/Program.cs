@@ -1,0 +1,119 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Otel_Sistemi.Components;
+using Otel_Sistemi.Data;
+using Otel_Sistemi.Middleware;
+using Otel_Sistemi.Repositories;
+using Otel_Sistemi.Repositories.Interfaces;
+using Otel_Sistemi.Services;
+using Otel_Sistemi.Services.Interfaces;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Blazor Web App bileşenleri
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+// REST API Controller desteği
+builder.Services.AddControllers();
+
+// Swagger / OpenAPI yapılandırması (JWT Bearer desteği ile)
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Otel Rezervasyon ve Konaklama Yönetim Sistemi API",
+        Version = "v1",
+        Description = "Veritabanı Yönetim Sistemleri Projesi REST API"
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Giriş sonrası alınan JWT token değerini giriniz."
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
+
+// JWT Kimlik Doğrulama ve Rol Bazlı Yetkilendirme
+var jwtSection = builder.Configuration.GetSection("Jwt");
+var jwtKey = jwtSection["Key"]
+    ?? throw new InvalidOperationException("Jwt:Key yapılandırması eksik.");
+
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtSection["Issuer"],
+            ValidAudience = jwtSection["Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// Katmanlı Mimari Bağımlılık Kayıtları (DI)
+builder.Services.AddSingleton<IDbConnectionFactory, MySqlConnectionFactory>();
+builder.Services.AddScoped<IKullaniciRepository, KullaniciRepository>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+
+var app = builder.Build();
+
+// API istekleri için merkezi hata yönetimi (MySQL trigger/SP/kısıt hataları dahil)
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Otel Sistemi API v1");
+        options.RoutePrefix = "swagger";
+    });
+}
+else
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
+
+// API yanıtlarını (401/403/404) Blazor'un HTML /not-found sayfasına yönlendirmemek için yalnızca UI yollarına uygula
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api")
+               && !context.Request.Path.StartsWithSegments("/swagger"),
+    branch => branch.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
+
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+app.MapControllers();
+app.MapStaticAssets();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+app.Run();

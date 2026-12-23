@@ -1,0 +1,9 @@
+bin/
+obj/
+.idea/
+/packages/
+riderModule.iml
+/_ReSharper.Caches/
+appsettings.Development.json
+# Project exclude paths
+/Otel Sistemi/wwwroot/lib/bootstrap/dist/
