@@ -76,8 +76,24 @@ builder.Services.AddAuthorization();
 
 // Katmanlı Mimari Bağımlılık Kayıtları (DI)
 builder.Services.AddSingleton<IDbConnectionFactory, MySqlConnectionFactory>();
+
 builder.Services.AddScoped<IKullaniciRepository, KullaniciRepository>();
+builder.Services.AddScoped<IOdaTipiRepository, OdaTipiRepository>();
+builder.Services.AddScoped<IOdaRepository, OdaRepository>();
+builder.Services.AddScoped<ISezonFiyatiRepository, SezonFiyatiRepository>();
+builder.Services.AddScoped<IEkHizmetRepository, EkHizmetRepository>();
+builder.Services.AddScoped<IPersonelRepository, PersonelRepository>();
+builder.Services.AddScoped<ITemizlikKaydiRepository, TemizlikKaydiRepository>();
+builder.Services.AddScoped<IMisafirRepository, MisafirRepository>();
+
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IOdaTipiService, OdaTipiService>();
+builder.Services.AddScoped<IOdaService, OdaService>();
+builder.Services.AddScoped<ISezonFiyatiService, SezonFiyatiService>();
+builder.Services.AddScoped<IEkHizmetService, EkHizmetService>();
+builder.Services.AddScoped<IPersonelService, PersonelService>();
+builder.Services.AddScoped<ITemizlikKaydiService, TemizlikKaydiService>();
+builder.Services.AddScoped<IMisafirService, MisafirService>();
 
 var app = builder.Build();
 
