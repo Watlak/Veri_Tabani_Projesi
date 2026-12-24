@@ -85,8 +85,11 @@ builder.Services.AddScoped<IEkHizmetRepository, EkHizmetRepository>();
 builder.Services.AddScoped<IPersonelRepository, PersonelRepository>();
 builder.Services.AddScoped<ITemizlikKaydiRepository, TemizlikKaydiRepository>();
 builder.Services.AddScoped<IMisafirRepository, MisafirRepository>();
+builder.Services.AddScoped<IRezervasyonRepository, RezervasyonRepository>();
+builder.Services.AddScoped<IKonaklamaRepository, KonaklamaRepository>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<IOdaTipiService, OdaTipiService>();
 builder.Services.AddScoped<IOdaService, OdaService>();
 builder.Services.AddScoped<ISezonFiyatiService, SezonFiyatiService>();
@@ -94,6 +97,8 @@ builder.Services.AddScoped<IEkHizmetService, EkHizmetService>();
 builder.Services.AddScoped<IPersonelService, PersonelService>();
 builder.Services.AddScoped<ITemizlikKaydiService, TemizlikKaydiService>();
 builder.Services.AddScoped<IMisafirService, MisafirService>();
+builder.Services.AddScoped<IRezervasyonService, RezervasyonService>();
+builder.Services.AddScoped<IKonaklamaService, KonaklamaService>();
 
 var app = builder.Build();
 
