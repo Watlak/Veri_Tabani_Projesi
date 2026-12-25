@@ -1,8 +1,9 @@
 erDiagram
     Rol ||--o{ Kullanici : "atanir"
+    Misafir |o--o| Kullanici : "hesaba_baglanir"
     Kullanici |o--o| Personel : "eslesir"
     Kullanici ||--o{ Rezervasyon : "olusturur"
-    Kullanici ||--o{ Odeme : "tahsil_eder"
+    Kullanici |o--o{ Odeme : "tahsil_eder"
     Kullanici |o--o{ IslemLog : "kaydeder"
 
     OdaTipi ||--o{ Oda : "tanimlar"
@@ -13,7 +14,8 @@ erDiagram
     Oda ||--o{ TemizlikKaydi : "temizlenir"
 
     Rezervasyon ||--o| Konaklama : "donusur"
-    Personel ||--o{ Konaklama : "checkin_checkout_yapar"
+    Personel ||--o{ Konaklama : "checkin_yapar"
+    Personel |o--o{ Konaklama : "checkout_yapar"
     Personel ||--o{ TemizlikKaydi : "gerceklestirir"
 
     Konaklama ||--o{ KonaklamaHizmeti : "tuketir"
@@ -24,30 +26,49 @@ erDiagram
         int RolID PK
         varchar RolAdi UK
     }
+    Misafir {
+        int MisafirID PK
+        char TCKimlikNo UK
+        varchar PasaportNo UK
+        varchar Ad
+        varchar Soyad
+        varchar Telefon
+        varchar Eposta UK
+        date DogumTarihi
+    }
     Kullanici {
         int KullaniciID PK
         int RolID FK
+        int MisafirID FK,UK
         varchar KullaniciAdi UK
         varchar Eposta UK
+        varchar SifreHash
+        boolean Aktif
     }
     Personel {
         int PersonelID PK
-        int KullaniciID FK
+        int KullaniciID FK,UK
         char TCKimlikNo UK
+        varchar Ad
+        varchar Soyad
         varchar Departman
+        enum Gorev
+        date IseGirisTarihi
         decimal Maas
     }
     OdaTipi {
         int OdaTipiID PK
         varchar TipAdi UK
         tinyint Kapasite
+        varchar Aciklama
         decimal TabanFiyat
     }
     Oda {
         int OdaID PK
         int OdaTipiID FK
         varchar OdaNo UK
-        varchar Durum
+        tinyint Kat
+        enum Durum
     }
     SezonFiyati {
         int SezonFiyatiID PK
@@ -56,25 +77,21 @@ erDiagram
         date BitisTarihi
         decimal GecelikFiyat
     }
-    Misafir {
-        int MisafirID PK
-        char TCKimlikNo UK
-        varchar Ad
-        varchar Soyad
-        varchar Eposta UK
-    }
     Rezervasyon {
         int RezervasyonID PK
         varchar RezervasyonKodu UK
         int MisafirID FK
         int OdaID FK
+        int KullaniciID FK
         date GirisTarihi
         date CikisTarihi
-        varchar Durum
+        tinyint KisiSayisi
+        enum Durum
+        datetime OlusturmaTarihi
     }
     Konaklama {
         int KonaklamaID PK
-        int RezervasyonID FK
+        int RezervasyonID FK,UK
         datetime CheckInZamani
         datetime CheckOutZamani
         int CheckInPersonelID FK
@@ -92,25 +109,30 @@ erDiagram
         int EkHizmetID FK
         int Adet
         decimal UygulananBirimFiyat
+        datetime Tarih
     }
     Odeme {
         int OdemeID PK
         int KonaklamaID FK
         int AlanKullaniciID FK
         decimal Tutar
-        varchar OdemeYontemi
+        enum OdemeYontemi
+        datetime OdemeTarihi
     }
     TemizlikKaydi {
         int TemizlikKaydiID PK
         int OdaID FK
         int PersonelID FK
         datetime TemizlikTarihi
-        varchar Durum
+        enum Durum
     }
     IslemLog {
         bigint LogID PK
         int KullaniciID FK
         varchar TabloAdi
         int KayitID
-        varchar IslemTipi
+        enum IslemTipi
+        json EskiDeger
+        json YeniDeger
+        datetime IslemZamani
     }
