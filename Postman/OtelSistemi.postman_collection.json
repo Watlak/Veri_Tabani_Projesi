@@ -1,0 +1,820 @@
+{
+  "info": {
+    "_postman_id": "9f2b1c40-8a7e-4c11-9a1d-2026otelapi01",
+    "name": "Otel Rezervasyon ve Konaklama Sistemi API",
+    "description": "Veritabanı Yönetim Sistemleri Projesi REST API koleksiyonu. Auth (JWT + RBAC), Yönetici CRUD, View, Stored Procedure, Trigger, Çakışan Rezervasyon, Check-out ROLLBACK ve Raporlama/Grafik uç noktalarını içerir.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://localhost:7263", "type": "string" },
+    { "key": "yoneticiToken", "value": "", "type": "string" },
+    { "key": "resepsiyonToken", "value": "", "type": "string" },
+    { "key": "misafirToken", "value": "", "type": "string" },
+    { "key": "testRezId", "value": "", "type": "string" },
+    { "key": "testKonaklamaId", "value": "", "type": "string" },
+    { "key": "testOdaTipiId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 - Auth & Health",
+      "item": [
+        {
+          "name": "DB Health Check",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "health"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('DB durumu OK', () => pm.expect(pm.response.json().durum).to.eql('OK'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - Yönetici",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kullaniciAdiVeyaEposta\": \"yonetici@otel.example.com\",\n  \"sifre\": \"Otel123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('yoneticiToken', data.token);",
+                  "pm.test('Rol yonetici', () => pm.expect(data.kullanici.rol).to.eql('yonetici'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - Resepsiyon",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kullaniciAdiVeyaEposta\": \"resepsiyon1@otel.example.com\",\n  \"sifre\": \"Otel123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('resepsiyonToken', data.token);",
+                  "pm.test('Rol resepsiyon', () => pm.expect(data.kullanici.rol).to.eql('resepsiyon'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - Misafir",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kullaniciAdiVeyaEposta\": \"derya.aydin1@example.com\",\n  \"sifre\": \"Otel123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('misafirToken', data.token);",
+                  "pm.test('Rol misafir', () => pm.expect(data.kullanici.rol).to.eql('misafir'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register - Yeni Misafir",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tcKimlikNo\": \"99999999901\",\n  \"ad\": \"Test\",\n  \"soyad\": \"Misafir\",\n  \"telefon\": \"05559999901\",\n  \"eposta\": \"test.misafir99@example.com\",\n  \"dogumTarihi\": \"1995-05-15\",\n  \"kullaniciAdi\": \"testmisafir99\",\n  \"sifre\": \"Otel123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Me - Mevcut Kullanıcı Bilgisi",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Yönetici CRUD & View",
+      "item": [
+        {
+          "name": "Oda Tiplerini Listele",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/odatipi",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "odatipi"]
+            }
+          }
+        },
+        {
+          "name": "Oda Tipi Oluştur (Yetkisiz Misafir -> 403 Testi)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{misafirToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipAdi\": \"kral_dairesi\",\n  \"kapasite\": 4,\n  \"aciklama\": \"Yetkisiz test\",\n  \"tabanFiyat\": 12000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/odatipi",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "odatipi"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('RBAC 403 Forbidden', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Oda Tipi Oluştur (Yönetici)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipAdi\": \"aile_odasi\",\n  \"kapasite\": 4,\n  \"aciklama\": \"Geniş aile odası\",\n  \"tabanFiyat\": 4200\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/odatipi",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "odatipi"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('testOdaTipiId', pm.response.json().odaTipiID); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Oda Tipi Sil (Test Temizliği)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/odatipi/{{testOdaTipiId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "odatipi", "{{testOdaTipiId}}"]
+            }
+          }
+        },
+        {
+          "name": "Odaları Listele",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/oda",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "oda"]
+            }
+          }
+        },
+        {
+          "name": "VIEW - Oda Güncel Durumu ve Son Temizlik (vw_OdaDurumu)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/oda/durumlar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "oda", "durumlar"]
+            }
+          }
+        },
+        {
+          "name": "Sezon Fiyatlarını Listele",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/sezonfiyati?odaTipiId=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sezonfiyati"],
+              "query": [{ "key": "odaTipiId", "value": "1" }]
+            }
+          }
+        },
+        {
+          "name": "Sezon Çakışma Trigger Testi (409 Beklenir)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"odaTipiID\": 1,\n  \"baslangicTarihi\": \"2027-07-01\",\n  \"bitisTarihi\": \"2027-07-10\",\n  \"gecelikFiyat\": 3500\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sezonfiyati",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sezonfiyati"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Sezon çakışma trigger 409', () => pm.response.to.have.status(409));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ek Hizmetleri Listele",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/ekhizmet",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ekhizmet"]
+            }
+          }
+        },
+        {
+          "name": "Personelleri Listele",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/personel",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "personel"]
+            }
+          }
+        },
+        {
+          "name": "Misafirleri Ara",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir?arama=Derya",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "misafir"],
+              "query": [{ "key": "arama", "value": "Derya" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Rezervasyon, Trigger & E-posta Bildirimi",
+      "item": [
+        {
+          "name": "SP - Boş Odaları Listele (sp_BosOdalariListele)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rezervasyon/bos-odalar?girisTarihi=2027-08-01&cikisTarihi=2027-08-05&odaTipiId=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rezervasyon", "bos-odalar"],
+              "query": [
+                { "key": "girisTarihi", "value": "2027-08-01" },
+                { "key": "cikisTarihi", "value": "2027-08-05" },
+                { "key": "odaTipiId", "value": "1" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rezervasyon Oluştur (Misafir)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{misafirToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"odaID\": 1,\n  \"girisTarihi\": \"2027-08-01\",\n  \"cikisTarihi\": \"2027-08-05\",\n  \"kisiSayisi\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/rezervasyon",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rezervasyon"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rezervasyon 201 Created', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('testRezId', data.rezervasyonID);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TRIGGER TESTİ - Çakışan Rezervasyon Denemesi (409 Beklenir)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{misafirToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"odaID\": 1,\n  \"girisTarihi\": \"2027-08-03\",\n  \"cikisTarihi\": \"2027-08-07\",\n  \"kisiSayisi\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/rezervasyon",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rezervasyon"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Çakışan rezervasyon 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Trigger hata mesajı', () => pm.expect(pm.response.json().hata).to.include('rezerve'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rezervasyon Onayla + E-posta Bildirimi (Resepsiyon)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/rezervasyon/{{testRezId}}/onayla",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rezervasyon", "{{testRezId}}", "onayla"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Onay 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Durum onayli', () => pm.expect(pm.response.json().rezervasyon.durum).to.eql('onayli'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rezervasyon İptal Et (Misafir)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{misafirToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/rezervasyon/{{testRezId}}/iptal",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rezervasyon", "{{testRezId}}", "iptal"]
+            }
+          }
+        },
+        {
+          "name": "Misafir - Kendi Rezervasyonlarım",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{misafirToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rezervasyon/benim",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rezervasyon", "benim"]
+            }
+          }
+        },
+        {
+          "name": "Misafir - Geçmiş Konaklamalarım",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{misafirToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rezervasyon/gecmis-konaklamalar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rezervasyon", "gecmis-konaklamalar"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Konaklama & Check-out ROLLBACK Testi",
+      "item": [
+        {
+          "name": "VIEW - Bugün Giriş / Çıkış Listesi (vw_BugunGirisCikis)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/konaklama/bugun-giris-cikis",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "konaklama", "bugun-giris-cikis"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "const aktif = list.find(x => x.konaklamaID && x.konaklamaDurumu === 'Otelde');",
+                  "if (aktif) { pm.collectionVariables.set('testKonaklamaId', aktif.konaklamaID); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aktif Konaklamaları Listele",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/konaklama?sadeceAktif=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "konaklama"],
+              "query": [{ "key": "sadeceAktif", "value": "true" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const list = pm.response.json();",
+                  "if (list.length > 0 && !pm.collectionVariables.get('testKonaklamaId')) {",
+                  "  pm.collectionVariables.set('testKonaklamaId', list[0].konaklamaID);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SP - Ek Hizmet Ekle (sp_HizmetEkle)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ekHizmetID\": 1,\n  \"adet\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/konaklama/{{testKonaklamaId}}/hizmet",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "konaklama", "{{testKonaklamaId}}", "hizmet"]
+            }
+          }
+        },
+        {
+          "name": "SP - Konaklama Tutarı Hesapla (sp_KonaklamaTutariHesapla)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/konaklama/{{testKonaklamaId}}/tutar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "konaklama", "{{testKonaklamaId}}", "tutar"]
+            }
+          }
+        },
+        {
+          "name": "TRANSACTION ROLLBACK TESTİ - Hatalı Ödeme Türü (400 Beklenir)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"odemeYontemi\": \"bitcoin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/konaklama/{{testKonaklamaId}}/check-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "konaklama", "{{testKonaklamaId}}", "check-out"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Geçersiz ödeme türü 400 + ROLLBACK', () => pm.response.to.have.status(400));",
+                  "pm.test('ROLLBACK mesajı', () => pm.expect(pm.response.json().hata).to.include('geri alindi'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ROLLBACK Doğrulaması - Konaklama Hâlâ Açık & Oda Dolu",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/konaklama/{{testKonaklamaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "konaklama", "{{testKonaklamaId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "pm.test('CheckOutZamani hâlâ NULL (ROLLBACK başarılı)', () => pm.expect(d.bilgi.checkOutZamani).to.be.null);",
+                  "pm.test('Oda hâlâ dolu', () => pm.expect(d.bilgi.odaDurumu).to.eql('dolu'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Başarılı Check-out (kart) -> Oda temizlikte",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"odemeYontemi\": \"kart\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/konaklama/{{testKonaklamaId}}/check-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "konaklama", "{{testKonaklamaId}}", "check-out"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Check-out 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Kalan tutar 0', () => pm.expect(pm.response.json().kalanTutar).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TRIGGER TESTİ - Temizlik Tamamla (Oda otomatik 'bos' olur)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{resepsiyonToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"odaID\": 29,\n  \"personelID\": 5,\n  \"durum\": \"tamamlandi\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/temizlikkaydi",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "temizlikkaydi"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Raporlar, Grafik Verileri & İşlem Logları",
+      "item": [
+        {
+          "name": "SP - Aylık Doluluk ve Gelir Raporu (sp_AylikDolulukGelirRaporu)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rapor/aylik-doluluk-gelir?yil=2026&ay=12",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rapor", "aylik-doluluk-gelir"],
+              "query": [
+                { "key": "yil", "value": "2026" },
+                { "key": "ay", "value": "12" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Grafik Verisi - Son 6 Ay Doluluk ve Gelir Trendi",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rapor/trend?aySayisi=6",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rapor", "trend"],
+              "query": [{ "key": "aySayisi", "value": "6" }]
+            }
+          }
+        },
+        {
+          "name": "Dashboard Özet Kartları",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rapor/ozet",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rapor", "ozet"]
+            }
+          }
+        },
+        {
+          "name": "TRIGGER LOGLARI - IslemLog Geçmişi",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{yoneticiToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rapor/islem-log?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "rapor", "islem-log"],
+              "query": [{ "key": "limit", "value": "20" }]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
