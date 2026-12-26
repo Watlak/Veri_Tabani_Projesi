@@ -1,0 +1,318 @@
+@page "/raporlar"
+@inject ApiClient Api
+@inject AuthStateService AuthState
+@inject IJSRuntime JS
+
+<PageTitle>Raporlar &amp; Grafikler · Grand Horizon Otel</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+        <h2 class="page-title">Raporlar, Grafikler &amp; İşlem Logları</h2>
+        <div class="page-subtitle"><code>sp_AylikDolulukGelirRaporu</code> tabanlı interaktif grafikler ve trigger denetim geçmişi</div>
+    </div>
+    @if (AuthState.IsYonetici)
+    {
+        <div class="d-flex gap-2 align-items-center">
+            <select class="form-select form-select-sm" style="width: 110px;" @bind="_yil" @bind:after="DonemDegistiAsync">
+                @for (var y = DateTime.Today.Year - 1; y <= DateTime.Today.Year + 1; y++)
+                {
+                    <option value="@y">@y</option>
+                }
+            </select>
+            <select class="form-select form-select-sm" style="width: 130px;" @bind="_ay" @bind:after="DonemDegistiAsync">
+                @for (var m = 1; m <= 12; m++)
+                {
+                    <option value="@m">@AyAdi(m)</option>
+                }
+            </select>
+            <select class="form-select form-select-sm" style="width: 120px;" @bind="_trendAySayisi" @bind:after="TrendYukleAsync">
+                <option value="3">Son 3 Ay</option>
+                <option value="6">Son 6 Ay</option>
+                <option value="12">Son 12 Ay</option>
+            </select>
+        </div>
+    }
+</div>
+
+@if (!AuthState.IsYonetici)
+{
+    <div class="alert alert-warning">
+        Bu ekran yalnızca <strong>yönetici</strong> yetkisine sahip kullanıcılar içindir. Lütfen yönetici hesabıyla <a href="/giris">giriş yapın</a>.
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(_hata))
+    {
+        <div class="alert alert-danger small">@_hata</div>
+    }
+
+    @if (_ozet is not null)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-label">Bu Ay Gelir</div>
+                    <div class="kpi-value mt-1">@_ozet.BuAyGelir.ToString("N0") ₺</div>
+                    <div class="small text-muted mt-1">Doluluk: %@_ozet.BuAyDolulukOrani.ToString("N2")</div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-label">Son @_trendAySayisi Ay Toplam Gelir</div>
+                    <div class="kpi-value mt-1">@((_trend?.ToplamGelir ?? 0).ToString("N0")) ₺</div>
+                    <div class="small text-muted mt-1">Ort. Doluluk: %@((_trend?.OrtalamaDolulukOrani ?? 0).ToString("N2"))</div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-label">Oda Durumu (Boş / Dolu)</div>
+                    <div class="kpi-value mt-1">@_ozet.BosOda / @_ozet.DoluOda</div>
+                    <div class="small text-muted mt-1">Temizlik: @_ozet.TemizlikteOda · Bakım: @_ozet.BakimdaOda</div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-label">Aktif Konaklama</div>
+                    <div class="kpi-value mt-1">@_ozet.AktifKonaklamaSayisi</div>
+                    <div class="small text-muted mt-1">Bekleyen Onay: @_ozet.BekleyenRezervasyonSayisi</div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="otel-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Aylık Gelir &amp; Doluluk Oranı Trendi</h5>
+                        <div class="small text-muted">Son @_trendAySayisi ayın gelir (TL) ve doluluk (%) grafiği</div>
+                    </div>
+                    <span class="badge rounded-pill text-bg-warning text-dark">Chart.js</span>
+                </div>
+                <div class="chart-box">
+                    <canvas id="trendChartCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="otel-card p-4 h-100">
+                <h5 class="fw-bold mb-0">Oda Tipi Gelir Payı</h5>
+                <div class="small text-muted mb-3">@(_aylikRapor?.DonemEtiketi ?? $"{_ay}/{_yil}") dönemi</div>
+                <div class="chart-box">
+                    <canvas id="odaTipiChartCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="otel-card overflow-hidden mb-4">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+            <span class="fw-bold"><i class="bi bi-table me-2 text-warning"></i>Aylık Doluluk ve Gelir Tablosu — @(_aylikRapor?.DonemEtiketi)</span>
+            <span class="small text-muted">Prosedür: <code>sp_AylikDolulukGelirRaporu(@_yil, @_ay)</code></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table otel-table mb-0">
+                <thead>
+                <tr>
+                    <th>Oda Tipi</th>
+                    <th>Oda Sayısı</th>
+                    <th>Satılan Gece</th>
+                    <th>Doluluk Oranı</th>
+                    <th class="text-end">Gelir</th>
+                </tr>
+                </thead>
+                <tbody>
+                @if (_aylikRapor is not null)
+                {
+                    @foreach (var s in _aylikRapor.OdaTipiDagilimi)
+                    {
+                        <tr>
+                            <td class="fw-semibold text-capitalize">@s.OdaTipi</td>
+                            <td>@s.OdaSayisi</td>
+                            <td>@s.SatilanGece gece</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-fill" style="height: 8px; max-width: 140px;">
+                                        <div class="progress-bar bg-warning" style="width: @Math.Min(100, s.DolulukOrani)%"></div>
+                                    </div>
+                                    <span class="fw-semibold small">%@s.DolulukOrani.ToString("N2")</span>
+                                </div>
+                            </td>
+                            <td class="text-end fw-semibold">@s.Gelir.ToString("N2") ₺</td>
+                        </tr>
+                    }
+                    <tr class="table-dark fw-bold">
+                        <td>@_aylikRapor.GenelToplam.OdaTipi</td>
+                        <td>@_aylikRapor.GenelToplam.OdaSayisi</td>
+                        <td>@_aylikRapor.GenelToplam.SatilanGece gece</td>
+                        <td>%@(_aylikRapor.GenelToplam.DolulukOrani.ToString("N2"))</td>
+                        <td class="text-end">@_aylikRapor.GenelToplam.Gelir.ToString("N2") ₺</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="otel-card overflow-hidden">
+        <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light">
+            <span class="fw-bold"><i class="bi bi-journal-code me-2 text-primary"></i>Trigger İşlem Geçmişi (<code>IslemLog</code>)</span>
+            <div class="d-flex gap-2">
+                <select class="form-select form-select-sm" style="width: 150px;" @bind="_logTablo" @bind:after="LoglariYukleAsync">
+                    <option value="">Tüm Tablolar</option>
+                    <option value="Rezervasyon">Rezervasyon</option>
+                    <option value="Odeme">Odeme</option>
+                </select>
+                <select class="form-select form-select-sm" style="width: 130px;" @bind="_logTip" @bind:after="LoglariYukleAsync">
+                    <option value="">Tüm İşlemler</option>
+                    <option value="INSERT">INSERT</option>
+                    <option value="UPDATE">UPDATE</option>
+                    <option value="DELETE">DELETE</option>
+                </select>
+            </div>
+        </div>
+        <div class="table-responsive" style="max-height: 360px;">
+            <table class="table otel-table mb-0 small">
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Zaman</th>
+                    <th>Tablo</th>
+                    <th>Kayıt</th>
+                    <th>İşlem</th>
+                    <th>Kullanıcı</th>
+                    <th>Yeni Değer (JSON)</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var log in _loglar)
+                {
+                    <tr>
+                        <td class="text-muted">@log.LogID</td>
+                        <td class="text-nowrap">@log.IslemZamani.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                        <td class="fw-semibold">@log.TabloAdi</td>
+                        <td>#@log.KayitID</td>
+                        <td><span class="badge rounded-pill text-bg-secondary">@log.IslemTipi</span></td>
+                        <td>@(log.KullaniciAdi ?? "Sistem")</td>
+                        <td class="text-muted text-truncate" style="max-width: 340px;" title="@log.YeniDeger">@(log.YeniDeger ?? "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private int _yil = DateTime.Today.Year;
+    private int _ay = DateTime.Today.Month;
+    private int _trendAySayisi = 6;
+    private string _logTablo = "";
+    private string _logTip = "";
+
+    private DashboardOzetDto? _ozet;
+    private AylikRaporSonucDto? _aylikRapor;
+    private GrafikTrendRaporuDto? _trend;
+    private List<IslemLogDetayDto> _loglar = [];
+    private string? _hata;
+    private bool _grafikCizilecek;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.EnsureInitializedAsync();
+        if (AuthState.IsYonetici)
+        {
+            var ozetRes = await Api.GetAsync<DashboardOzetDto>("api/rapor/ozet");
+            if (ozetRes.Success) _ozet = ozetRes.Data;
+
+            await RaporlariYukleAsync();
+            await TrendYukleAsync();
+            await LoglariYukleAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_grafikCizilecek && AuthState.IsYonetici)
+        {
+            _grafikCizilecek = false;
+            await GrafikleriCizAsync();
+        }
+    }
+
+    private async Task DonemDegistiAsync()
+    {
+        await RaporlariYukleAsync();
+        await TrendYukleAsync();
+    }
+
+    private async Task RaporlariYukleAsync()
+    {
+        _hata = null;
+        var res = await Api.GetAsync<AylikRaporSonucDto>($"api/rapor/aylik-doluluk-gelir?yil={_yil}&ay={_ay}");
+        if (!res.Success)
+        {
+            _hata = res.ErrorMessage;
+            return;
+        }
+
+        _aylikRapor = res.Data;
+        _grafikCizilecek = true;
+    }
+
+    private async Task TrendYukleAsync()
+    {
+        var res = await Api.GetAsync<GrafikTrendRaporuDto>($"api/rapor/trend?aySayisi={_trendAySayisi}&bitisYil={_yil}&bitisAy={_ay}");
+        if (res.Success)
+        {
+            _trend = res.Data;
+            _grafikCizilecek = true;
+        }
+    }
+
+    private async Task LoglariYukleAsync()
+    {
+        var url = "api/rapor/islem-log?limit=40";
+        if (!string.IsNullOrWhiteSpace(_logTablo)) url += $"&tabloAdi={_logTablo}";
+        if (!string.IsNullOrWhiteSpace(_logTip)) url += $"&islemTipi={_logTip}";
+
+        var res = await Api.GetAsync<List<IslemLogDetayDto>>(url);
+        if (res.Success && res.Data is not null) _loglar = res.Data;
+    }
+
+    private async Task GrafikleriCizAsync()
+    {
+        try
+        {
+            if (_trend is not null && _trend.Aylar.Count > 0)
+            {
+                var labels = _trend.Aylar.Select(x => x.DonemEtiketi).ToArray();
+                var gelirler = _trend.Aylar.Select(x => x.Gelir).ToArray();
+                var doluluklar = _trend.Aylar.Select(x => x.DolulukOrani).ToArray();
+                await JS.InvokeVoidAsync("otelCharts.renderTrendChart", "trendChartCanvas", labels, gelirler, doluluklar);
+            }
+
+            if (_aylikRapor is not null && _aylikRapor.OdaTipiDagilimi.Count > 0)
+            {
+                var tipLabels = _aylikRapor.OdaTipiDagilimi.Select(x => x.OdaTipi.ToUpperInvariant()).ToArray();
+                var tipGelir = _aylikRapor.OdaTipiDagilimi.Select(x => x.Gelir).ToArray();
+                await JS.InvokeVoidAsync("otelCharts.renderDoughnutChart", "odaTipiChartCanvas", tipLabels, tipGelir, new[] { "#121A2B", "#C8A252", "#2E7D6B", "#64748B" });
+            }
+        }
+        catch
+        {
+            // Chart.js henüz yüklenmediyse sessiz geç
+        }
+    }
+
+    private static string AyAdi(int ay) => ay switch
+    {
+        1 => "Ocak", 2 => "Şubat", 3 => "Mart", 4 => "Nisan",
+        5 => "Mayıs", 6 => "Haziran", 7 => "Temmuz", 8 => "Ağustos",
+        9 => "Eylül", 10 => "Ekim", 11 => "Kasım", 12 => "Aralık",
+        _ => ay.ToString()
+    };
+}

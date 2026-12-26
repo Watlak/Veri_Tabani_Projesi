@@ -1,7 +1,229 @@
 ﻿@page "/"
+@inject ApiClient Api
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Ana Sayfa · Grand Horizon Otel</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="otel-hero mb-4">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="badge rounded-pill px-3 py-2 mb-3" style="background: rgba(200,162,82,0.22); color: #F5DCA0;">
+                <i class="bi bi-stars me-1"></i> Otel Rezervasyon &amp; Konaklama Yönetim Sistemi
+            </span>
+            <h1 class="display-6 fw-bold mb-2">Konforlu Konaklama, Akıllı Otel Yönetimi</h1>
+            <p class="text-white-50 mb-4" style="max-width: 560px;">
+                Sezonluk dinamik fiyatlandırma, veritabanı seviyesinde çakışma koruması, anlık check-in / check-out işlem yönetimi ve grafik destekli doluluk raporları.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/oda-ara" class="btn btn-gold">
+                    <i class="bi bi-search me-1"></i> Boş Oda Ara
+                </a>
+                @if (AuthState.IsPersonel)
+                {
+                    <a href="/resepsiyon" class="btn btn-outline-light rounded-3 px-3">
+                        <i class="bi bi-bell me-1"></i> Resepsiyon Paneli
+                    </a>
+                }
+                @if (AuthState.IsYonetici)
+                {
+                    <a href="/raporlar" class="btn btn-outline-light rounded-3 px-3">
+                        <i class="bi bi-bar-chart-line me-1"></i> Raporlar &amp; Grafikler
+                    </a>
+                }
+                @if (AuthState.IsMisafir)
+                {
+                    <a href="/rezervasyonlarim" class="btn btn-outline-light rounded-3 px-3">
+                        <i class="bi bi-calendar2-check me-1"></i> Rezervasyonlarım
+                    </a>
+                }
+            </div>
+        </div>
 
-Welcome to your new app.
+        <div class="col-lg-5">
+            <div class="bg-white text-dark rounded-4 p-4 shadow-sm">
+                <h5 class="fw-bold mb-3 text-dark">
+                    <i class="bi bi-calendar-range text-warning me-2"></i>Hızlı Müsaitlik Sorgula
+                </h5>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold text-secondary">Giriş Tarihi</label>
+                        <input type="date" class="form-control" @bind="_girisTarihi" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold text-secondary">Çıkış Tarihi</label>
+                        <input type="date" class="form-control" @bind="_cikisTarihi" />
+                    </div>
+                    <div class="col-12 mt-2">
+                        <label class="form-label small fw-semibold text-secondary">Oda Tipi</label>
+                        <select class="form-select" @bind="_odaTipiId">
+                            <option value="">Tüm Oda Tipleri</option>
+                            @foreach (var tip in _odaTipleri)
+                            {
+                                <option value="@tip.OdaTipiID">@tip.TipAdi.ToUpperInvariant() (Max @tip.Kapasite kişi · @tip.TabanFiyat.ToString("N0") TL'den)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <button class="btn btn-otel w-100" @onclick="HizliAra">
+                            <i class="bi bi-search me-1"></i> Müsait Odaları Gör
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (AuthState.IsPersonel && _ozet is not null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Boş / Toplam Oda</div>
+                        <div class="kpi-value mt-1">@_ozet.BosOda <span class="fs-6 text-muted">/ @_ozet.ToplamOda</span></div>
+                    </div>
+                    <div class="kpi-icon" style="background: #E7F6EE; color: #166534;"><i class="bi bi-door-open"></i></div>
+                </div>
+                <div class="small text-muted mt-2">Dolu: @_ozet.DoluOda · Temizlik: @_ozet.TemizlikteOda · Bakım: @_ozet.BakimdaOda</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Bugün Giriş / Çıkış</div>
+                        <div class="kpi-value mt-1">@_ozet.BugunGirisSayisi <span class="fs-6 text-muted">/ @_ozet.BugunCikisSayisi</span></div>
+                    </div>
+                    <div class="kpi-icon" style="background: #E6F0FD; color: #1D4ED8;"><i class="bi bi-arrow-left-right"></i></div>
+                </div>
+                <div class="small text-muted mt-2">Aktif Konaklama: @_ozet.AktifKonaklamaSayisi</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Bu Ay Doluluk</div>
+                        <div class="kpi-value mt-1">%@_ozet.BuAyDolulukOrani.ToString("N2")</div>
+                    </div>
+                    <div class="kpi-icon" style="background: #FEF3C7; color: #92400E;"><i class="bi bi-pie-chart"></i></div>
+                </div>
+                <div class="small text-muted mt-2">Bekleyen Onay: @_ozet.BekleyenRezervasyonSayisi</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Bu Ay Gelir</div>
+                        <div class="kpi-value mt-1">@_ozet.BuAyGelir.ToString("N0") ₺</div>
+                    </div>
+                    <div class="kpi-icon" style="background: #F3E8FF; color: #6B21A8;"><i class="bi bi-cash-stack"></i></div>
+                </div>
+                <div class="small text-muted mt-2">Kayıtlı Misafir: @_ozet.ToplamMisafirSayisi</div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="page-title mb-0">Oda Tiplerimiz</h3>
+        <div class="page-subtitle">Sezona göre otomatik güncellenen şeffaf gecelik fiyatlandırma</div>
+    </div>
+    <a href="/oda-ara" class="btn btn-sm btn-outline-dark rounded-pill px-3">Tüm Müsait Odalar →</a>
+</div>
+
+<div class="row g-3 mb-4">
+    @foreach (var tip in _odaTipleri)
+    {
+        <div class="col-md-4">
+            <div class="otel-card p-4 h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge rounded-pill px-3 py-2 text-uppercase" style="background:#F6F4EE; color:#121A2B; border:1px solid #E5E0D5;">
+                            @tip.TipAdi
+                        </span>
+                        <span class="small text-muted"><i class="bi bi-people me-1"></i>Max @tip.Kapasite Kişi</span>
+                    </div>
+                    <h4 class="fw-bold mt-2 mb-1 text-capitalize">@tip.TipAdi Oda</h4>
+                    <p class="text-muted small mb-3">@(tip.Aciklama ?? "Konforlu ve modern tasarımlı otel odası.")</p>
+                </div>
+                <div class="d-flex justify-content-between align-items-end pt-3 border-top">
+                    <div>
+                        <div class="text-muted" style="font-size:0.75rem;">Taban Gecelik Fiyat</div>
+                        <div class="fs-4 fw-bold text-dark">@tip.TabanFiyat.ToString("N0") ₺</div>
+                    </div>
+                    <button class="btn btn-sm btn-otel" @onclick="() => TipIleAra(tip.OdaTipiID)">
+                        Müsaitlik Bak
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (!AuthState.IsAuthenticated)
+{
+    <div class="otel-card p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h5 class="fw-bold mb-1"><i class="bi bi-shield-lock text-warning me-2"></i>Rol Bazlı Demo Erişimi</h5>
+                <div class="small text-muted">Sistemi misafir, resepsiyon veya yönetici rolüyle hemen incelemek için giriş ekranına geçebilirsiniz.</div>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/giris" class="btn btn-otel">Giriş Yap</a>
+                <a href="/kayit" class="btn btn-gold">Yeni Misafir Kaydı</a>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<OdaTipi> _odaTipleri = [];
+    private DashboardOzetDto? _ozet;
+    private DateTime _girisTarihi = DateTime.Today.AddDays(1);
+    private DateTime _cikisTarihi = DateTime.Today.AddDays(4);
+    private string _odaTipiId = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.EnsureInitializedAsync();
+
+        var tiplerRes = await Api.GetAsync<List<OdaTipi>>("api/odatipi");
+        if (tiplerRes.Success && tiplerRes.Data is not null)
+        {
+            _odaTipleri = tiplerRes.Data;
+        }
+
+        if (AuthState.IsPersonel)
+        {
+            var ozetRes = await Api.GetAsync<DashboardOzetDto>("api/rapor/ozet");
+            if (ozetRes.Success)
+            {
+                _ozet = ozetRes.Data;
+            }
+        }
+    }
+
+    private void HizliAra()
+    {
+        var url = $"/oda-ara?giris={_girisTarihi:yyyy-MM-dd}&cikis={_cikisTarihi:yyyy-MM-dd}";
+        if (!string.IsNullOrWhiteSpace(_odaTipiId))
+        {
+            url += $"&tip={_odaTipiId}";
+        }
+        Navigation.NavigateTo(url);
+    }
+
+    private void TipIleAra(int odaTipiId)
+    {
+        Navigation.NavigateTo($"/oda-ara?giris={_girisTarihi:yyyy-MM-dd}&cikis={_cikisTarihi:yyyy-MM-dd}&tip={odaTipiId}");
+    }
+}

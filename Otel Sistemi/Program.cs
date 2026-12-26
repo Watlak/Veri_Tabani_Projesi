@@ -4,6 +4,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Otel_Sistemi.Components;
 using Otel_Sistemi.Data;
+using Otel_Sistemi.Frontend;
 using Otel_Sistemi.Middleware;
 using Otel_Sistemi.Repositories;
 using Otel_Sistemi.Repositories.Interfaces;
@@ -101,6 +102,21 @@ builder.Services.AddScoped<IMisafirService, MisafirService>();
 builder.Services.AddScoped<IRezervasyonService, RezervasyonService>();
 builder.Services.AddScoped<IKonaklamaService, KonaklamaService>();
 builder.Services.AddScoped<IRaporService, RaporService>();
+
+// Frontend (Blazor Interactive Server) HTTP istemcisi ve oturum durumu
+builder.Services.AddHttpClient("OtelApi")
+    .ConfigurePrimaryHttpMessageHandler(() =>
+    {
+        var handler = new HttpClientHandler();
+        if (builder.Environment.IsDevelopment())
+        {
+            handler.ServerCertificateCustomValidationCallback =
+                HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+        }
+        return handler;
+    });
+builder.Services.AddScoped<AuthStateService>();
+builder.Services.AddScoped<ApiClient>();
 
 var app = builder.Build();
 

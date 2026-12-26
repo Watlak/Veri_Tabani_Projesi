@@ -1,0 +1,701 @@
+@page "/yonetim"
+@inject ApiClient Api
+@inject AuthStateService AuthState
+
+<PageTitle>Yönetim Merkezi · Grand Horizon Otel</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+        <h2 class="page-title">Yönetim Merkezi (CRUD)</h2>
+        <div class="page-subtitle">Oda tipleri, odalar, sezon fiyatları, ek hizmetler ve personel yönetimi</div>
+    </div>
+    <button class="btn btn-sm btn-outline-dark rounded-pill px-3" @onclick="HepsiniYukleAsync">
+        <i class="bi bi-arrow-clockwise me-1"></i> Yenile
+    </button>
+</div>
+
+@if (!AuthState.IsYonetici)
+{
+    <div class="alert alert-warning">
+        Bu ekran yalnızca <strong>yönetici</strong> yetkisine sahip kullanıcılar içindir. Lütfen yönetici hesabıyla <a href="/giris">giriş yapın</a>.
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(_hata))
+    {
+        <div class="alert alert-danger small">@_hata</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_basari))
+    {
+        <div class="alert alert-success small">@_basari</div>
+    }
+
+    <ul class="nav nav-pills mb-4 gap-2 flex-wrap">
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "odatipi" ? "active" : "")" @onclick='() => SekmeDegistir("odatipi")'>
+                <i class="bi bi-tags me-1"></i> Oda Tipleri (@_odaTipleri.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "oda" ? "active" : "")" @onclick='() => SekmeDegistir("oda")'>
+                <i class="bi bi-door-open me-1"></i> Odalar (@_odalar.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "sezon" ? "active" : "")" @onclick='() => SekmeDegistir("sezon")'>
+                <i class="bi bi-calendar-week me-1"></i> Sezon Fiyatları (@_sezonlar.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "hizmet" ? "active" : "")" @onclick='() => SekmeDegistir("hizmet")'>
+                <i class="bi bi-cup-hot me-1"></i> Ek Hizmetler (@_hizmetler.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "personel" ? "active" : "")" @onclick='() => SekmeDegistir("personel")'>
+                <i class="bi bi-people me-1"></i> Personel (@_personeller.Count)
+            </button>
+        </li>
+    </ul>
+
+    @if (_sekme == "odatipi")
+    {
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="otel-card p-4">
+                    <h5 class="fw-bold mb-3">@(_duzenlenenOdaTipiId.HasValue ? "Oda Tipi Düzenle" : "Yeni Oda Tipi")</h5>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Tip Adı *</label>
+                        <input class="form-control" @bind="_odaTipiForm.TipAdi" placeholder="ör. standart, deluxe, suit" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Kapasite *</label>
+                        <input type="number" class="form-control" min="1" max="20" @bind="_odaTipiForm.Kapasite" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Taban Fiyat (TL) *</label>
+                        <input type="number" step="0.01" class="form-control" @bind="_odaTipiForm.TabanFiyat" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Açıklama</label>
+                        <input class="form-control" @bind="_odaTipiForm.Aciklama" />
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-otel flex-fill" @onclick="OdaTipiKaydetAsync">Kaydet</button>
+                        @if (_duzenlenenOdaTipiId.HasValue)
+                        {
+                            <button class="btn btn-outline-secondary" @onclick="OdaTipiFormSifirla">İptal</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="otel-card overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table otel-table mb-0">
+                            <thead>
+                            <tr><th>Tip Adı</th><th>Kapasite</th><th>Taban Fiyat</th><th>Açıklama</th><th class="text-end">İşlem</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var t in _odaTipleri)
+                            {
+                                <tr>
+                                    <td class="fw-bold text-capitalize">@t.TipAdi</td>
+                                    <td>@t.Kapasite kişi</td>
+                                    <td class="fw-semibold">@t.TabanFiyat.ToString("N2") ₺</td>
+                                    <td class="small text-muted">@t.Aciklama</td>
+                                    <td class="text-end text-nowrap">
+                                        <button class="btn btn-sm btn-outline-dark me-1" @onclick="() => OdaTipiDuzenle(t)"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => OdaTipiSilAsync(t.OdaTipiID)"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (_sekme == "oda")
+    {
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="otel-card p-4">
+                    <h5 class="fw-bold mb-3">@(_duzenlenenOdaId.HasValue ? "Oda Düzenle" : "Yeni Oda Ekle")</h5>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Oda Numarası *</label>
+                        <input class="form-control" @bind="_odaForm.OdaNo" placeholder="ör. 401" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Kat *</label>
+                        <input type="number" class="form-control" @bind="_odaForm.Kat" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Oda Tipi *</label>
+                        <select class="form-select" @bind="_odaForm.OdaTipiID">
+                            @foreach (var t in _odaTipleri)
+                            {
+                                <option value="@t.OdaTipiID">@t.TipAdi</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Durum *</label>
+                        <select class="form-select" @bind="_odaForm.Durum">
+                            <option value="bos">bos</option>
+                            <option value="dolu">dolu</option>
+                            <option value="temizlikte">temizlikte</option>
+                            <option value="bakimda">bakimda</option>
+                        </select>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-otel flex-fill" @onclick="OdaKaydetAsync">Kaydet</button>
+                        @if (_duzenlenenOdaId.HasValue)
+                        {
+                            <button class="btn btn-outline-secondary" @onclick="OdaFormSifirla">İptal</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="otel-card overflow-hidden">
+                    <div class="table-responsive" style="max-height: 540px;">
+                        <table class="table otel-table mb-0">
+                            <thead>
+                            <tr><th>Oda No</th><th>Kat</th><th>Oda Tipi</th><th>Durum</th><th class="text-end">İşlem</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var o in _odalar)
+                            {
+                                <tr>
+                                    <td class="fw-bold">@o.OdaNo</td>
+                                    <td>@o.Kat. Kat</td>
+                                    <td class="text-capitalize">@o.TipAdi</td>
+                                    <td><span class="status-badge status-@o.Durum">@o.Durum</span></td>
+                                    <td class="text-end text-nowrap">
+                                        <button class="btn btn-sm btn-outline-dark me-1" @onclick="() => OdaDuzenle(o)"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => OdaSilAsync(o.OdaID)"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (_sekme == "sezon")
+    {
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="otel-card p-4">
+                    <h5 class="fw-bold mb-3">@(_duzenlenenSezonId.HasValue ? "Sezon Fiyatı Düzenle" : "Yeni Sezon Fiyatı")</h5>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Oda Tipi *</label>
+                        <select class="form-select" @bind="_sezonForm.OdaTipiID">
+                            @foreach (var t in _odaTipleri)
+                            {
+                                <option value="@t.OdaTipiID">@t.TipAdi</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Başlangıç Tarihi *</label>
+                        <input type="date" class="form-control" @bind="_sezonForm.BaslangicTarihi" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Bitiş Tarihi *</label>
+                        <input type="date" class="form-control" @bind="_sezonForm.BitisTarihi" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Gecelik Fiyat (TL) *</label>
+                        <input type="number" step="0.01" class="form-control" @bind="_sezonForm.GecelikFiyat" />
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-otel flex-fill" @onclick="SezonKaydetAsync">Kaydet</button>
+                        @if (_duzenlenenSezonId.HasValue)
+                        {
+                            <button class="btn btn-outline-secondary" @onclick="SezonFormSifirla">İptal</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="otel-card overflow-hidden">
+                    <div class="table-responsive" style="max-height: 540px;">
+                        <table class="table otel-table mb-0">
+                            <thead>
+                            <tr><th>Oda Tipi</th><th>Başlangıç</th><th>Bitiş</th><th>Gecelik Fiyat</th><th class="text-end">İşlem</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var s in _sezonlar)
+                            {
+                                <tr>
+                                    <td class="fw-semibold text-capitalize">@s.TipAdi</td>
+                                    <td>@s.BaslangicTarihi.ToString("dd.MM.yyyy")</td>
+                                    <td>@s.BitisTarihi.ToString("dd.MM.yyyy")</td>
+                                    <td class="fw-bold">@s.GecelikFiyat.ToString("N2") ₺</td>
+                                    <td class="text-end text-nowrap">
+                                        <button class="btn btn-sm btn-outline-dark me-1" @onclick="() => SezonDuzenle(s)"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => SezonSilAsync(s.SezonFiyatiID)"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (_sekme == "hizmet")
+    {
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="otel-card p-4">
+                    <h5 class="fw-bold mb-3">@(_duzenlenenHizmetId.HasValue ? "Ek Hizmet Düzenle" : "Yeni Ek Hizmet")</h5>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Hizmet Adı *</label>
+                        <input class="form-control" @bind="_hizmetForm.HizmetAdi" placeholder="ör. Masaj, Minibar" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Kategori *</label>
+                        <input class="form-control" @bind="_hizmetForm.Kategori" placeholder="ör. yiyecek, wellness, ulasim" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Birim Fiyat (TL) *</label>
+                        <input type="number" step="0.01" class="form-control" @bind="_hizmetForm.BirimFiyat" />
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-otel flex-fill" @onclick="HizmetKaydetAsync">Kaydet</button>
+                        @if (_duzenlenenHizmetId.HasValue)
+                        {
+                            <button class="btn btn-outline-secondary" @onclick="HizmetFormSifirla">İptal</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="otel-card overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table otel-table mb-0">
+                            <thead>
+                            <tr><th>Hizmet Adı</th><th>Kategori</th><th>Birim Fiyat</th><th class="text-end">İşlem</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var h in _hizmetler)
+                            {
+                                <tr>
+                                    <td class="fw-bold">@h.HizmetAdi</td>
+                                    <td><span class="badge rounded-pill text-bg-light border">@h.Kategori</span></td>
+                                    <td class="fw-semibold">@h.BirimFiyat.ToString("N2") ₺</td>
+                                    <td class="text-end text-nowrap">
+                                        <button class="btn btn-sm btn-outline-dark me-1" @onclick="() => HizmetDuzenle(h)"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => HizmetSilAsync(h.EkHizmetID)"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (_sekme == "personel")
+    {
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="otel-card p-4">
+                    <h5 class="fw-bold mb-3">@(_duzenlenenPersonelId.HasValue ? "Personel Düzenle" : "Yeni Personel Ekle")</h5>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Ad *</label>
+                            <input class="form-control" @bind="_personelForm.Ad" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Soyad *</label>
+                            <input class="form-control" @bind="_personelForm.Soyad" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">TC Kimlik No *</label>
+                            <input class="form-control" maxlength="11" @bind="_personelForm.TCKimlikNo" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Departman *</label>
+                            <input class="form-control" @bind="_personelForm.Departman" placeholder="Ön Büro" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Görev *</label>
+                            <select class="form-select" @bind="_personelForm.Gorev">
+                                <option value="resepsiyon">resepsiyon</option>
+                                <option value="kat_gorevlisi">kat_gorevlisi</option>
+                                <option value="yonetici">yonetici</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">İşe Giriş *</label>
+                            <input type="date" class="form-control" @bind="_personelForm.IseGirisTarihi" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Maaş (TL) *</label>
+                            <input type="number" step="0.01" class="form-control" @bind="_personelForm.Maas" />
+                        </div>
+
+                        @if (!_duzenlenenPersonelId.HasValue && _personelForm.Gorev != "kat_gorevlisi")
+                        {
+                            <div class="col-12 pt-2 border-top mt-2">
+                                <div class="small fw-semibold text-muted mb-1">Giriş Hesabı (Opsiyonel)</div>
+                                <input class="form-control form-control-sm mb-2" @bind="_personelForm.KullaniciAdi" placeholder="Kullanıcı adı" />
+                                <input class="form-control form-control-sm mb-2" @bind="_personelForm.Eposta" placeholder="E-posta" />
+                                <input type="password" class="form-control form-control-sm" @bind="_personelForm.Sifre" placeholder="Şifre (min 6)" />
+                            </div>
+                        }
+                    </div>
+                    <div class="d-flex gap-2 mt-3">
+                        <button class="btn btn-otel flex-fill" @onclick="PersonelKaydetAsync">Kaydet</button>
+                        @if (_duzenlenenPersonelId.HasValue)
+                        {
+                            <button class="btn btn-outline-secondary" @onclick="PersonelFormSifirla">İptal</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="otel-card overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table otel-table mb-0">
+                            <thead>
+                            <tr><th>Ad Soyad</th><th>Departman / Görev</th><th>Hesap</th><th>Maaş</th><th class="text-end">İşlem</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var p in _personeller)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@p.Ad @p.Soyad</div>
+                                        <div class="small text-muted">TC: @p.TCKimlikNo</div>
+                                    </td>
+                                    <td>
+                                        <div>@p.Departman</div>
+                                        <span class="badge rounded-pill text-bg-light border small">@p.Gorev</span>
+                                    </td>
+                                    <td class="small">@(p.KullaniciAdi ?? "—")</td>
+                                    <td class="fw-semibold">@p.Maas.ToString("N0") ₺</td>
+                                    <td class="text-end text-nowrap">
+                                        <button class="btn btn-sm btn-outline-dark me-1" @onclick="() => PersonelDuzenle(p)"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => PersonelSilAsync(p.PersonelID)"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private string _sekme = "odatipi";
+    private string? _hata;
+    private string? _basari;
+
+    private List<OdaTipi> _odaTipleri = [];
+    private List<OdaDetayDto> _odalar = [];
+    private List<SezonFiyatiDetayDto> _sezonlar = [];
+    private List<EkHizmet> _hizmetler = [];
+    private List<PersonelDetayDto> _personeller = [];
+
+    private int? _duzenlenenOdaTipiId;
+    private OdaTipiCreateUpdateDto _odaTipiForm = new() { Kapasite = 2, TabanFiyat = 2500 };
+
+    private int? _duzenlenenOdaId;
+    private OdaCreateDto _odaForm = new() { Kat = 1, Durum = "bos" };
+
+    private int? _duzenlenenSezonId;
+    private SezonFiyatiCreateUpdateDto _sezonForm = new()
+    {
+        BaslangicTarihi = new DateTime(2028, 1, 1),
+        BitisTarihi = new DateTime(2028, 3, 31),
+        GecelikFiyat = 2500
+    };
+
+    private int? _duzenlenenHizmetId;
+    private EkHizmetCreateUpdateDto _hizmetForm = new() { Kategori = "yiyecek", BirimFiyat = 300 };
+
+    private int? _duzenlenenPersonelId;
+    private PersonelCreateDto _personelForm = new()
+    {
+        Gorev = "resepsiyon",
+        Departman = "Ön Büro",
+        IseGirisTarihi = DateTime.Today,
+        Maas = 40000
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.EnsureInitializedAsync();
+        if (AuthState.IsYonetici)
+        {
+            await HepsiniYukleAsync();
+        }
+    }
+
+    private void SekmeDegistir(string sekme)
+    {
+        _sekme = sekme;
+        _hata = null;
+        _basari = null;
+    }
+
+    private async Task HepsiniYukleAsync()
+    {
+        var t = await Api.GetAsync<List<OdaTipi>>("api/odatipi");
+        if (t.Success && t.Data is not null)
+        {
+            _odaTipleri = t.Data;
+            if (_odaForm.OdaTipiID == 0 && _odaTipleri.Count > 0) _odaForm.OdaTipiID = _odaTipleri[0].OdaTipiID;
+            if (_sezonForm.OdaTipiID == 0 && _odaTipleri.Count > 0) _sezonForm.OdaTipiID = _odaTipleri[0].OdaTipiID;
+        }
+
+        var o = await Api.GetAsync<List<OdaDetayDto>>("api/oda");
+        if (o.Success && o.Data is not null) _odalar = o.Data;
+
+        var s = await Api.GetAsync<List<SezonFiyatiDetayDto>>("api/sezonfiyati");
+        if (s.Success && s.Data is not null) _sezonlar = s.Data;
+
+        var h = await Api.GetAsync<List<EkHizmet>>("api/ekhizmet");
+        if (h.Success && h.Data is not null) _hizmetler = h.Data;
+
+        var p = await Api.GetAsync<List<PersonelDetayDto>>("api/personel");
+        if (p.Success && p.Data is not null) _personeller = p.Data;
+    }
+
+    // Oda Tipi CRUD
+    private void OdaTipiDuzenle(OdaTipi item)
+    {
+        _duzenlenenOdaTipiId = item.OdaTipiID;
+        _odaTipiForm = new OdaTipiCreateUpdateDto
+        {
+            TipAdi = item.TipAdi, Kapasite = item.Kapasite, Aciklama = item.Aciklama, TabanFiyat = item.TabanFiyat
+        };
+    }
+
+    private void OdaTipiFormSifirla()
+    {
+        _duzenlenenOdaTipiId = null;
+        _odaTipiForm = new OdaTipiCreateUpdateDto { Kapasite = 2, TabanFiyat = 2500 };
+    }
+
+    private async Task OdaTipiKaydetAsync()
+    {
+        _hata = null; _basari = null;
+        var res = _duzenlenenOdaTipiId.HasValue
+            ? await Api.PutAsync<OdaTipi>($"api/odatipi/{_duzenlenenOdaTipiId}", _odaTipiForm)
+            : await Api.PostAsync<OdaTipi>("api/odatipi", _odaTipiForm);
+
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Oda tipi kaydedildi.";
+        OdaTipiFormSifirla();
+        await HepsiniYukleAsync();
+    }
+
+    private async Task OdaTipiSilAsync(int id)
+    {
+        _hata = null; _basari = null;
+        var res = await Api.DeleteAsync($"api/odatipi/{id}");
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Oda tipi silindi.";
+        await HepsiniYukleAsync();
+    }
+
+    // Oda CRUD
+    private void OdaDuzenle(OdaDetayDto item)
+    {
+        _duzenlenenOdaId = item.OdaID;
+        _odaForm = new OdaCreateDto
+        {
+            OdaTipiID = item.OdaTipiID, OdaNo = item.OdaNo, Kat = item.Kat, Durum = item.Durum
+        };
+    }
+
+    private void OdaFormSifirla()
+    {
+        _duzenlenenOdaId = null;
+        _odaForm = new OdaCreateDto
+        {
+            OdaTipiID = _odaTipleri.FirstOrDefault()?.OdaTipiID ?? 1, Kat = 1, Durum = "bos"
+        };
+    }
+
+    private async Task OdaKaydetAsync()
+    {
+        _hata = null; _basari = null;
+        var res = _duzenlenenOdaId.HasValue
+            ? await Api.PutAsync<OdaDetayDto>($"api/oda/{_duzenlenenOdaId}", new OdaUpdateDto
+            {
+                OdaTipiID = _odaForm.OdaTipiID, OdaNo = _odaForm.OdaNo, Kat = _odaForm.Kat, Durum = _odaForm.Durum
+            })
+            : await Api.PostAsync<OdaDetayDto>("api/oda", _odaForm);
+
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Oda kaydedildi.";
+        OdaFormSifirla();
+        await HepsiniYukleAsync();
+    }
+
+    private async Task OdaSilAsync(int id)
+    {
+        _hata = null; _basari = null;
+        var res = await Api.DeleteAsync($"api/oda/{id}");
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Oda silindi.";
+        await HepsiniYukleAsync();
+    }
+
+    // Sezon Fiyatı CRUD
+    private void SezonDuzenle(SezonFiyatiDetayDto item)
+    {
+        _duzenlenenSezonId = item.SezonFiyatiID;
+        _sezonForm = new SezonFiyatiCreateUpdateDto
+        {
+            OdaTipiID = item.OdaTipiID,
+            BaslangicTarihi = item.BaslangicTarihi,
+            BitisTarihi = item.BitisTarihi,
+            GecelikFiyat = item.GecelikFiyat
+        };
+    }
+
+    private void SezonFormSifirla()
+    {
+        _duzenlenenSezonId = null;
+        _sezonForm = new SezonFiyatiCreateUpdateDto
+        {
+            OdaTipiID = _odaTipleri.FirstOrDefault()?.OdaTipiID ?? 1,
+            BaslangicTarihi = new DateTime(2028, 1, 1),
+            BitisTarihi = new DateTime(2028, 3, 31),
+            GecelikFiyat = 2500
+        };
+    }
+
+    private async Task SezonKaydetAsync()
+    {
+        _hata = null; _basari = null;
+        var res = _duzenlenenSezonId.HasValue
+            ? await Api.PutAsync<SezonFiyatiDetayDto>($"api/sezonfiyati/{_duzenlenenSezonId}", _sezonForm)
+            : await Api.PostAsync<SezonFiyatiDetayDto>("api/sezonfiyati", _sezonForm);
+
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Sezon fiyatı kaydedildi.";
+        SezonFormSifirla();
+        await HepsiniYukleAsync();
+    }
+
+    private async Task SezonSilAsync(int id)
+    {
+        _hata = null; _basari = null;
+        var res = await Api.DeleteAsync($"api/sezonfiyati/{id}");
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Sezon fiyatı silindi.";
+        await HepsiniYukleAsync();
+    }
+
+    // Ek Hizmet CRUD
+    private void HizmetDuzenle(EkHizmet item)
+    {
+        _duzenlenenHizmetId = item.EkHizmetID;
+        _hizmetForm = new EkHizmetCreateUpdateDto
+        {
+            HizmetAdi = item.HizmetAdi, Kategori = item.Kategori, BirimFiyat = item.BirimFiyat
+        };
+    }
+
+    private void HizmetFormSifirla()
+    {
+        _duzenlenenHizmetId = null;
+        _hizmetForm = new EkHizmetCreateUpdateDto { Kategori = "yiyecek", BirimFiyat = 300 };
+    }
+
+    private async Task HizmetKaydetAsync()
+    {
+        _hata = null; _basari = null;
+        var res = _duzenlenenHizmetId.HasValue
+            ? await Api.PutAsync<EkHizmet>($"api/ekhizmet/{_duzenlenenHizmetId}", _hizmetForm)
+            : await Api.PostAsync<EkHizmet>("api/ekhizmet", _hizmetForm);
+
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Ek hizmet kaydedildi.";
+        HizmetFormSifirla();
+        await HepsiniYukleAsync();
+    }
+
+    private async Task HizmetSilAsync(int id)
+    {
+        _hata = null; _basari = null;
+        var res = await Api.DeleteAsync($"api/ekhizmet/{id}");
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Ek hizmet silindi.";
+        await HepsiniYukleAsync();
+    }
+
+    // Personel CRUD
+    private void PersonelDuzenle(PersonelDetayDto item)
+    {
+        _duzenlenenPersonelId = item.PersonelID;
+        _personelForm = new PersonelCreateDto
+        {
+            TCKimlikNo = item.TCKimlikNo,
+            Ad = item.Ad,
+            Soyad = item.Soyad,
+            Departman = item.Departman,
+            Gorev = item.Gorev,
+            IseGirisTarihi = item.IseGirisTarihi,
+            Maas = item.Maas
+        };
+    }
+
+    private void PersonelFormSifirla()
+    {
+        _duzenlenenPersonelId = null;
+        _personelForm = new PersonelCreateDto
+        {
+            Gorev = "resepsiyon", Departman = "Ön Büro", IseGirisTarihi = DateTime.Today, Maas = 40000
+        };
+    }
+
+    private async Task PersonelKaydetAsync()
+    {
+        _hata = null; _basari = null;
+        var res = _duzenlenenPersonelId.HasValue
+            ? await Api.PutAsync<PersonelDetayDto>($"api/personel/{_duzenlenenPersonelId}", new PersonelUpdateDto
+            {
+                TCKimlikNo = _personelForm.TCKimlikNo,
+                Ad = _personelForm.Ad,
+                Soyad = _personelForm.Soyad,
+                Departman = _personelForm.Departman,
+                Gorev = _personelForm.Gorev,
+                IseGirisTarihi = _personelForm.IseGirisTarihi,
+                Maas = _personelForm.Maas
+            })
+            : await Api.PostAsync<PersonelDetayDto>("api/personel", _personelForm);
+
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Personel kaydedildi.";
+        PersonelFormSifirla();
+        await HepsiniYukleAsync();
+    }
+
+    private async Task PersonelSilAsync(int id)
+    {
+        _hata = null; _basari = null;
+        var res = await Api.DeleteAsync($"api/personel/{id}");
+        if (!res.Success) { _hata = res.ErrorMessage; return; }
+        _basari = "Personel silindi.";
+        await HepsiniYukleAsync();
+    }
+}

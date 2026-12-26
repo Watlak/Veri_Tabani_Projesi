@@ -1,0 +1,112 @@
+@page "/giris"
+@inject ApiClient Api
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+<PageTitle>Giriş Yap · Grand Horizon Otel</PageTitle>
+
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-5">
+        <div class="otel-card p-4 p-md-5">
+            <div class="text-center mb-4">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-4 mb-3"
+                     style="width:56px;height:56px;background:#121A2B;color:#C8A252;font-size:1.5rem;">
+                    <i class="bi bi-key-fill"></i>
+                </div>
+                <h2 class="page-title">Sisteme Giriş Yap</h2>
+                <p class="page-subtitle mb-0">Kullanıcı adınız veya e-posta adresinizle oturum açın</p>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_hata))
+            {
+                <div class="alert alert-danger d-flex align-items-center gap-2 py-2 small">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span>@_hata</span>
+                </div>
+            }
+
+            <EditForm Model="_model" OnValidSubmit="GirisYapAsync">
+                <DataAnnotationsValidator/>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Kullanıcı Adı veya E-posta</label>
+                    <InputText class="form-control" @bind-Value="_model.KullaniciAdiVeyaEposta" placeholder="ör. yonetici veya derya.aydin1@example.com"/>
+                    <ValidationMessage For="() => _model.KullaniciAdiVeyaEposta"/>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small">Şifre</label>
+                    <InputText type="password" class="form-control" @bind-Value="_model.Sifre" placeholder="••••••••"/>
+                    <ValidationMessage For="() => _model.Sifre"/>
+                </div>
+
+                <button type="submit" class="btn btn-otel w-100 py-2" disabled="@_yukleniyor">
+                    @if (_yukleniyor)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                    }
+                    Giriş Yap
+                </button>
+            </EditForm>
+
+            <hr class="my-4"/>
+
+            <div class="text-center">
+                <div class="small text-muted fw-semibold mb-2">Hızlı Test Hesapları (Şifre: Otel123!)</div>
+                <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                    <button type="button" class="btn btn-sm btn-outline-dark rounded-pill" @onclick='() => DemoDoldur("yonetici")'>
+                        <i class="bi bi-shield-check me-1"></i> Yönetici
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" @onclick='() => DemoDoldur("resepsiyon1")'>
+                        <i class="bi bi-bell me-1"></i> Resepsiyon
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill" @onclick='() => DemoDoldur("misafir1")'>
+                        <i class="bi bi-person me-1"></i> Misafir
+                    </button>
+                </div>
+                <div class="small text-muted">
+                    Hesabınız yok mu? <a href="/kayit" class="fw-semibold text-decoration-none">Misafir Kaydı Oluştur</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly LoginRequestDto _model = new();
+    private string? _hata;
+    private bool _yukleniyor;
+
+    private void DemoDoldur(string kullaniciAdi)
+    {
+        _model.KullaniciAdiVeyaEposta = kullaniciAdi;
+        _model.Sifre = "Otel123!";
+        _hata = null;
+    }
+
+    private async Task GirisYapAsync()
+    {
+        _hata = null;
+        _yukleniyor = true;
+
+        var res = await Api.PostAsync<AuthResponseDto>("api/auth/login", _model);
+        _yukleniyor = false;
+
+        if (!res.Success || res.Data is null)
+        {
+            _hata = res.ErrorMessage ?? "Giriş başarısız.";
+            return;
+        }
+
+        await AuthState.SetAuthAsync(res.Data);
+
+        var target = res.Data.Kullanici.Rol switch
+        {
+            "yonetici" => "/raporlar",
+            "resepsiyon" => "/resepsiyon",
+            "misafir" => "/oda-ara",
+            _ => "/"
+        };
+        Navigation.NavigateTo(target);
+    }
+}

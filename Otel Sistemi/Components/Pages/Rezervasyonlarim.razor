@@ -1,0 +1,193 @@
+@page "/rezervasyonlarim"
+@inject ApiClient Api
+@inject AuthStateService AuthState
+
+<PageTitle>Rezervasyonlarım · Grand Horizon Otel</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+        <h2 class="page-title">Rezervasyonlarım &amp; Geçmiş Konaklamalarım</h2>
+        <div class="page-subtitle">Rezervasyon durumlarınızı takip edin, iptal edin veya geçmiş konaklama faturalarınızı inceleyin</div>
+    </div>
+    <a href="/oda-ara" class="btn btn-gold">
+        <i class="bi bi-plus-lg me-1"></i> Yeni Rezervasyon
+    </a>
+</div>
+
+@if (!AuthState.IsMisafir)
+{
+    <div class="alert alert-warning">
+        Bu sayfa yalnızca <strong>misafir</strong> hesapları içindir. Lütfen bir misafir hesabıyla <a href="/giris">giriş yapın</a>.
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(_hata))
+    {
+        <div class="alert alert-danger small">@_hata</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_basari))
+    {
+        <div class="alert alert-success small">@_basari</div>
+    }
+
+    <ul class="nav nav-pills mb-4 gap-2">
+        <li class="nav-item">
+            <button class="nav-link @(_aktifSekme == "rez" ? "active" : "")" @onclick='() => _aktifSekme = "rez"'>
+                <i class="bi bi-calendar2-check me-1"></i> Rezervasyonlarım (@_rezervasyonlar.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_aktifSekme == "gecmis" ? "active" : "")" @onclick='() => _aktifSekme = "gecmis"'>
+                <i class="bi bi-clock-history me-1"></i> Geçmiş Konaklamalarım (@_gecmisKonaklamalar.Count)
+            </button>
+        </li>
+    </ul>
+
+    @if (_yukleniyor)
+    {
+        <div class="text-center py-5 text-muted"><span class="spinner-border me-2"></span>Yükleniyor...</div>
+    }
+    else if (_aktifSekme == "rez")
+    {
+        <div class="otel-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table otel-table mb-0">
+                    <thead>
+                    <tr>
+                        <th>Kod</th>
+                        <th>Oda</th>
+                        <th>Tarihler</th>
+                        <th>Kişi</th>
+                        <th>Tahmini Tutar</th>
+                        <th>Durum</th>
+                        <th class="text-end">İşlem</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @if (_rezervasyonlar.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">Henüz rezervasyonunuz bulunmuyor.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in _rezervasyonlar)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@r.RezervasyonKodu</td>
+                                <td>Oda @r.OdaNo <span class="text-muted small">(@r.TipAdi)</span></td>
+                                <td>@r.GirisTarihi.ToString("dd.MM.yyyy") – @r.CikisTarihi.ToString("dd.MM.yyyy")</td>
+                                <td>@r.KisiSayisi</td>
+                                <td class="fw-semibold">@r.TahminiOdaUcreti.ToString("N2") ₺</td>
+                                <td><span class="status-badge status-@r.Durum">@r.Durum</span></td>
+                                <td class="text-end">
+                                    @if ((r.Durum == "beklemede" || r.Durum == "onayli") && r.KonaklamaID is null)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger rounded-pill px-3" @onclick="() => IptalEtAsync(r.RezervasyonID)">
+                                            İptal Et
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="otel-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table otel-table mb-0">
+                    <thead>
+                    <tr>
+                        <th>Kod</th>
+                        <th>Oda</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th>Ek Hizmetler</th>
+                        <th>Ödenen Toplam</th>
+                        <th>Durum</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @if (_gecmisKonaklamalar.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">Geçmiş konaklama kaydınız bulunmuyor.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var k in _gecmisKonaklamalar)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@k.RezervasyonKodu</td>
+                                <td>Oda @k.OdaNo <span class="text-muted small">(@k.TipAdi)</span></td>
+                                <td>@k.CheckInZamani.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>@(k.CheckOutZamani?.ToString("dd.MM.yyyy HH:mm") ?? "Otelde")</td>
+                                <td>@k.ToplamHizmet.ToString("N2") ₺</td>
+                                <td class="fw-bold">@k.ToplamOdenen.ToString("N2") ₺</td>
+                                <td><span class="status-badge status-@k.RezervasyonDurumu">@k.RezervasyonDurumu</span></td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<RezervasyonDetayDto> _rezervasyonlar = [];
+    private List<GecmisKonaklamaDto> _gecmisKonaklamalar = [];
+    private string _aktifSekme = "rez";
+    private bool _yukleniyor;
+    private string? _hata;
+    private string? _basari;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.EnsureInitializedAsync();
+        if (AuthState.IsMisafir)
+        {
+            await YukleAsync();
+        }
+    }
+
+    private async Task YukleAsync()
+    {
+        _yukleniyor = true;
+        _hata = null;
+
+        var rezRes = await Api.GetAsync<List<RezervasyonDetayDto>>("api/rezervasyon/benim");
+        if (rezRes.Success && rezRes.Data is not null) _rezervasyonlar = rezRes.Data;
+        else _hata = rezRes.ErrorMessage;
+
+        var gecmisRes = await Api.GetAsync<List<GecmisKonaklamaDto>>("api/rezervasyon/gecmis-konaklamalar");
+        if (gecmisRes.Success && gecmisRes.Data is not null) _gecmisKonaklamalar = gecmisRes.Data;
+
+        _yukleniyor = false;
+    }
+
+    private async Task IptalEtAsync(int rezervasyonId)
+    {
+        _hata = null;
+        _basari = null;
+
+        var res = await Api.PostAsync<RezervasyonDetayDto>($"api/rezervasyon/{rezervasyonId}/iptal");
+        if (!res.Success)
+        {
+            _hata = res.ErrorMessage;
+            return;
+        }
+
+        _basari = "Rezervasyon başarıyla iptal edildi.";
+        await YukleAsync();
+    }
+}

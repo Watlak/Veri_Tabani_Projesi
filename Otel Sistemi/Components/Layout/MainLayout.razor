@@ -1,23 +1,82 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
 
-<div class="page">
-    <div class="sidebar">
+<div class="otel-shell">
+    <aside class="otel-sidebar">
         <NavMenu/>
-    </div>
+    </aside>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
+    <div class="otel-main">
+        <header class="otel-topbar">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-pill text-bg-light border px-3 py-2 text-secondary">
+                    <i class="bi bi-database-check text-success me-1"></i> MySQL 8 · otel_db
+                </span>
+                <a href="/swagger" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                    <i class="bi bi-braces me-1"></i> Swagger API
+                </a>
+            </div>
 
-        <article class="content px-4">
+            <div class="d-flex align-items-center gap-2">
+                @if (AuthState.IsAuthenticated && AuthState.CurrentUser is not null)
+                {
+                    <div class="user-pill">
+                        <i class="bi bi-person-circle fs-5 text-warning"></i>
+                        <div class="d-flex flex-column lh-1">
+                            <span class="fw-semibold small">@AuthState.CurrentUser.AdSoyad</span>
+                            <span class="text-muted" style="font-size: 0.72rem; text-transform: uppercase;">@AuthState.CurrentUser.Rol</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger rounded-pill px-3" @onclick="LogoutAsync">
+                        <i class="bi bi-box-arrow-right me-1"></i> Çıkış
+                    </button>
+                }
+                else
+                {
+                    <a href="/giris" class="btn btn-sm btn-outline-dark rounded-pill px-3">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Giriş Yap
+                    </a>
+                    <a href="/kayit" class="btn btn-sm btn-gold rounded-pill px-3">
+                        <i class="bi bi-person-plus me-1"></i> Kayıt Ol
+                    </a>
+                }
+            </div>
+        </header>
+
+        <main class="otel-content">
             @Body
-        </article>
-    </main>
+        </main>
+    </div>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    Beklenmeyen bir arayüz hatası oluştu.
+    <a href="." class="reload fw-bold ms-2">Yenile</a>
+    <span class="dismiss">✕</span>
 </div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        AuthState.OnChange += HandleAuthStateChanged;
+        await AuthState.EnsureInitializedAsync();
+    }
+
+    private void HandleAuthStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LogoutAsync()
+    {
+        await AuthState.LogoutAsync();
+        Navigation.NavigateTo("/giris");
+    }
+
+    public void Dispose()
+    {
+        AuthState.OnChange -= HandleAuthStateChanged;
+    }
+}

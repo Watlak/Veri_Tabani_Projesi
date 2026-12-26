@@ -1,0 +1,562 @@
+@page "/resepsiyon"
+@inject ApiClient Api
+@inject AuthStateService AuthState
+
+<PageTitle>Resepsiyon Paneli · Grand Horizon Otel</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+        <h2 class="page-title">Resepsiyon Operasyon Paneli</h2>
+        <div class="page-subtitle">Günlük giriş/çıkış takibi, check-in, ek hizmet, transaction destekli check-out ve oda temizliği</div>
+    </div>
+    <button class="btn btn-sm btn-outline-dark rounded-pill px-3" @onclick="HepsiniYukleAsync">
+        <i class="bi bi-arrow-clockwise me-1"></i> Yenile
+    </button>
+</div>
+
+@if (!AuthState.IsPersonel)
+{
+    <div class="alert alert-warning">
+        Bu ekran yalnızca <strong>resepsiyon</strong> ve <strong>yönetici</strong> personeli içindir. Lütfen <a href="/giris">giriş yapın</a>.
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(_hata))
+    {
+        <div class="alert alert-danger d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-octagon-fill"></i>
+            <span>@_hata</span>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_basari))
+    {
+        <div class="alert alert-success d-flex align-items-center gap-2">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>@_basari</span>
+        </div>
+    }
+
+    <ul class="nav nav-pills mb-4 gap-2">
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "bugun" ? "active" : "")" @onclick='() => _sekme = "bugun"'>
+                <i class="bi bi-calendar-day me-1"></i> Bugün Giriş/Çıkış (@_bugunListesi.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "konaklama" ? "active" : "")" @onclick='() => _sekme = "konaklama"'>
+                <i class="bi bi-door-closed me-1"></i> Aktif Konaklamalar &amp; Check-out (@_aktifKonaklamalar.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "onay" ? "active" : "")" @onclick='() => _sekme = "onay"'>
+                <i class="bi bi-envelope-check me-1"></i> Bekleyen Onaylar (@_bekleyenRezler.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_sekme == "odalar" ? "active" : "")" @onclick='() => _sekme = "odalar"'>
+                <i class="bi bi-grid-3x3-gap me-1"></i> Oda Durumları &amp; Temizlik (@_odaDurumlari.Count)
+            </button>
+        </li>
+    </ul>
+
+    @if (_sekme == "bugun")
+    {
+        <div class="otel-card overflow-hidden">
+            <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small text-secondary"><i class="bi bi-eye me-1"></i>Veri Kaynağı: <code>vw_BugunGirisCikis</code></span>
+                <span class="small text-muted">@DateTime.Today.ToString("dd MMMM yyyy")</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table otel-table mb-0">
+                    <thead>
+                    <tr>
+                        <th>İşlem</th>
+                        <th>Kod</th>
+                        <th>Misafir</th>
+                        <th>Oda</th>
+                        <th>Tarih Aralığı</th>
+                        <th>Durum</th>
+                        <th class="text-end">Aksiyon</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @if (_bugunListesi.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">Bugün planlı giriş veya çıkış bulunmuyor.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in _bugunListesi)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="status-badge status-@item.IslemTipi.ToLowerInvariant()">@item.IslemTipi</span>
+                                </td>
+                                <td class="fw-semibold">@item.RezervasyonKodu</td>
+                                <td>
+                                    <div class="fw-semibold">@item.Misafir</div>
+                                    <div class="small text-muted">@item.Telefon</div>
+                                </td>
+                                <td>Oda @item.OdaNo <span class="small text-muted">(@item.TipAdi)</span></td>
+                                <td class="small">@item.GirisTarihi.ToString("dd.MM") – @item.CikisTarihi.ToString("dd.MM.yyyy")</td>
+                                <td><span class="status-badge status-@item.KonaklamaDurumu.ToLowerInvariant()">@item.KonaklamaDurumu</span></td>
+                                <td class="text-end">
+                                    @if (item.IslemTipi == "GIRIS" && item.KonaklamaID is null)
+                                    {
+                                        <button class="btn btn-sm btn-otel" @onclick="() => CheckInYapAsync(item.RezervasyonID)">
+                                            <i class="bi bi-box-arrow-in-right me-1"></i> Check-in
+                                        </button>
+                                    }
+                                    else if (item.KonaklamaID.HasValue && item.KonaklamaDurumu == "Otelde")
+                                    {
+                                        <button class="btn btn-sm btn-gold" @onclick="() => KonaklamaAcAsync(item.KonaklamaID.Value)">
+                                            <i class="bi bi-receipt me-1"></i> Hesap / Check-out
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Tamamlandı</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (_sekme == "konaklama")
+    {
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="otel-card overflow-hidden">
+                    <div class="p-3 border-bottom fw-bold">Oteldeki Aktif Konaklamalar</div>
+                    <div class="list-group list-group-flush">
+                        @if (_aktifKonaklamalar.Count == 0)
+                        {
+                            <div class="p-4 text-center text-muted small">Aktif konaklama bulunmuyor.</div>
+                        }
+                        @foreach (var k in _aktifKonaklamalar)
+                        {
+                            var secili = _seciliDetay?.Bilgi.KonaklamaID == k.KonaklamaID;
+                            <button type="button"
+                                    class="list-group-item list-group-item-action p-3 @(secili ? "bg-light border-start border-4 border-warning" : "")"
+                                    @onclick="() => KonaklamaDetayYukleAsync(k.KonaklamaID)">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <strong>Oda @k.OdaNo · @k.MisafirAdSoyad</strong>
+                                    <span class="status-badge status-@k.OdaDurumu">@k.OdaDurumu</span>
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    @k.RezervasyonKodu · Çıkış: @k.CikisTarihi.ToString("dd.MM.yyyy")
+                                </div>
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                @if (_seciliDetay is null)
+                {
+                    <div class="otel-card p-5 text-center text-muted">
+                        <i class="bi bi-hand-index-thumb fs-1 d-block mb-2"></i>
+                        Ek hizmet eklemek veya check-out yapmak için soldan bir aktif konaklama seçin.
+                    </div>
+                }
+                else
+                {
+                    <div class="otel-card p-4 mb-3">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <h4 class="fw-bold mb-1">Oda @_seciliDetay.Bilgi.OdaNo — @_seciliDetay.Bilgi.MisafirAdSoyad</h4>
+                                <div class="small text-muted">
+                                    @_seciliDetay.Bilgi.RezervasyonKodu · Giriş: @_seciliDetay.Bilgi.CheckInZamani.ToString("dd.MM.yyyy HH:mm")
+                                </div>
+                            </div>
+                            <span class="status-badge status-@_seciliDetay.Bilgi.OdaDurumu">@_seciliDetay.Bilgi.OdaDurumu</span>
+                        </div>
+
+                        <div class="row g-2 text-center mb-4">
+                            <div class="col-4">
+                                <div class="p-2 rounded-3 bg-light border">
+                                    <div class="small text-muted">Oda Ücreti</div>
+                                    <div class="fw-bold">@_seciliDetay.TutarOzeti.OdaUcreti.ToString("N2") ₺</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="p-2 rounded-3 bg-light border">
+                                    <div class="small text-muted">Ek Hizmetler</div>
+                                    <div class="fw-bold">@_seciliDetay.TutarOzeti.HizmetUcreti.ToString("N2") ₺</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="p-2 rounded-3 border" style="background:#FFFBEB;border-color:#FDE68A !important;">
+                                    <div class="small text-muted">Kalan Tutar</div>
+                                    <div class="fw-bold text-dark fs-5">@_seciliDetay.TutarOzeti.KalanTutar.ToString("N2") ₺</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h6 class="fw-bold mb-2"><i class="bi bi-cup-hot me-1 text-warning"></i>Ek Hizmet Ekle (<code>sp_HizmetEkle</code>)</h6>
+                        <div class="row g-2 align-items-end mb-3">
+                            <div class="col-md-6">
+                                <select class="form-select form-select-sm" @bind="_seciliHizmetId">
+                                    @foreach (var h in _ekHizmetler)
+                                    {
+                                        <option value="@h.EkHizmetID">@h.HizmetAdi (@h.BirimFiyat.ToString("N0") ₺)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <input type="number" class="form-control form-control-sm" min="1" max="20" @bind="_hizmetAdet" />
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-sm btn-otel w-100" @onclick="HizmetEkleAsync">Hizmet Ekle</button>
+                            </div>
+                        </div>
+
+                        @if (_seciliDetay.Hizmetler.Count > 0)
+                        {
+                            <div class="table-responsive mb-4">
+                                <table class="table table-sm mb-0 small">
+                                    <thead>
+                                    <tr class="text-muted">
+                                        <th>Hizmet</th>
+                                        <th>Adet</th>
+                                        <th>Birim</th>
+                                        <th class="text-end">Tutar</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    @foreach (var h in _seciliDetay.Hizmetler)
+                                    {
+                                        <tr>
+                                            <td>@h.HizmetAdi</td>
+                                            <td>@h.Adet</td>
+                                            <td>@h.UygulananBirimFiyat.ToString("N2") ₺</td>
+                                            <td class="text-end fw-semibold">@h.AraToplam.ToString("N2") ₺</td>
+                                        </tr>
+                                    }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+
+                        <hr/>
+
+                        <h6 class="fw-bold mb-2"><i class="bi bi-credit-card me-1 text-success"></i>Check-out &amp; Ödeme Al (<code>sp_CheckOut</code> TRANSACTION)</h6>
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-4">
+                                <select class="form-select" @bind="_odemeYontemi">
+                                    <option value="kart">Kredi / Banka Kartı</option>
+                                    <option value="nakit">Nakit</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-gold w-100" @onclick="() => CheckOutYapAsync(_odemeYontemi)">
+                                    <i class="bi bi-check2-all me-1"></i> Check-out Tamamla
+                                </button>
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-outline-danger w-100 btn-sm py-2"
+                                        title="Geçersiz ödeme türü ('bitcoin') göndererek sp_CheckOut ROLLBACK işlemini test eder"
+                                        @onclick='() => CheckOutYapAsync("bitcoin")'>
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i> ROLLBACK Testi
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else if (_sekme == "onay")
+    {
+        <div class="otel-card overflow-hidden">
+            <div class="p-3 border-bottom bg-light small text-secondary">
+                <i class="bi bi-envelope-paper me-1"></i> Onaylanan her rezervasyonda misafire otomatik <strong>e-posta bildirimi</strong> tetiklenir.
+            </div>
+            <div class="table-responsive">
+                <table class="table otel-table mb-0">
+                    <thead>
+                    <tr>
+                        <th>Kod</th>
+                        <th>Misafir</th>
+                        <th>Oda</th>
+                        <th>Tarihler</th>
+                        <th>Tahmini Tutar</th>
+                        <th class="text-end">İşlem</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @if (_bekleyenRezler.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Onay bekleyen rezervasyon bulunmuyor.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in _bekleyenRezler)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@r.RezervasyonKodu</td>
+                                <td>
+                                    <div class="fw-semibold">@r.MisafirAdSoyad</div>
+                                    <div class="small text-muted">@r.MisafirEposta</div>
+                                </td>
+                                <td>Oda @r.OdaNo (@r.TipAdi)</td>
+                                <td class="small">@r.GirisTarihi.ToString("dd.MM.yyyy") – @r.CikisTarihi.ToString("dd.MM.yyyy")</td>
+                                <td class="fw-semibold">@r.TahminiOdaUcreti.ToString("N2") ₺</td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-success me-1" @onclick="() => OnaylaAsync(r.RezervasyonID)">
+                                        <i class="bi bi-check-lg me-1"></i> Onayla
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => IptalEtAsync(r.RezervasyonID)">
+                                        İptal
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (_sekme == "odalar")
+    {
+        <div class="otel-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small text-secondary"><i class="bi bi-eye me-1"></i>Veri Kaynağı: <code>vw_OdaDurumu</code></span>
+            <div class="d-flex align-items-center gap-2">
+                <label class="small fw-semibold mb-0">Kat Görevlisi:</label>
+                <select class="form-select form-select-sm" style="width: 220px;" @bind="_seciliKatGorevlisiId">
+                    @foreach (var p in _katGorevlileri)
+                    {
+                        <option value="@p.PersonelID">@p.Ad @p.Soyad</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            @foreach (var oda in _odaDurumlari)
+            {
+                <div class="col-sm-6 col-md-4 col-xl-3">
+                    <div class="otel-card p-3 h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-5">Oda @oda.OdaNo</span>
+                                <span class="status-badge status-@oda.Durum">@oda.Durum</span>
+                            </div>
+                            <div class="small text-muted">@oda.Kat. Kat · @oda.TipAdi</div>
+                            <div class="small text-muted mt-2">
+                                <i class="bi bi-sparkles me-1"></i>Son Temizlik:
+                                @(oda.SonTemizlikTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "Kayıt yok")
+                            </div>
+                        </div>
+                        @if (oda.Durum == "temizlikte")
+                        {
+                            <button class="btn btn-sm btn-success mt-3 w-100" @onclick="() => TemizlikTamamlaAsync(oda.OdaID)">
+                                <i class="bi bi-check2-circle me-1"></i> Temizliği Tamamla
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private string _sekme = "bugun";
+    private List<BugunGirisCikisViewDto> _bugunListesi = [];
+    private List<KonaklamaListeDto> _aktifKonaklamalar = [];
+    private List<RezervasyonDetayDto> _bekleyenRezler = [];
+    private List<OdaDurumViewDto> _odaDurumlari = [];
+    private List<EkHizmet> _ekHizmetler = [];
+    private List<PersonelDetayDto> _katGorevlileri = [];
+    private KonaklamaDetayDto? _seciliDetay;
+
+    private int _seciliHizmetId;
+    private int _hizmetAdet = 1;
+    private string _odemeYontemi = "kart";
+    private int _seciliKatGorevlisiId;
+
+    private string? _hata;
+    private string? _basari;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.EnsureInitializedAsync();
+        if (AuthState.IsPersonel)
+        {
+            await HepsiniYukleAsync();
+        }
+    }
+
+    private async Task HepsiniYukleAsync()
+    {
+        _hata = null;
+
+        var bugunRes = await Api.GetAsync<List<BugunGirisCikisViewDto>>("api/konaklama/bugun-giris-cikis");
+        if (bugunRes.Success && bugunRes.Data is not null) _bugunListesi = bugunRes.Data;
+
+        var aktifRes = await Api.GetAsync<List<KonaklamaListeDto>>("api/konaklama?sadeceAktif=true");
+        if (aktifRes.Success && aktifRes.Data is not null) _aktifKonaklamalar = aktifRes.Data;
+
+        var bekleyenRes = await Api.GetAsync<List<RezervasyonDetayDto>>("api/rezervasyon?durum=beklemede");
+        if (bekleyenRes.Success && bekleyenRes.Data is not null) _bekleyenRezler = bekleyenRes.Data;
+
+        var odaRes = await Api.GetAsync<List<OdaDurumViewDto>>("api/oda/durumlar");
+        if (odaRes.Success && odaRes.Data is not null) _odaDurumlari = odaRes.Data;
+
+        var hizmetRes = await Api.GetAsync<List<EkHizmet>>("api/ekhizmet");
+        if (hizmetRes.Success && hizmetRes.Data is not null)
+        {
+            _ekHizmetler = hizmetRes.Data;
+            if (_seciliHizmetId == 0 && _ekHizmetler.Count > 0) _seciliHizmetId = _ekHizmetler[0].EkHizmetID;
+        }
+
+        var katRes = await Api.GetAsync<List<PersonelDetayDto>>("api/personel?gorev=kat_gorevlisi");
+        if (katRes.Success && katRes.Data is not null)
+        {
+            _katGorevlileri = katRes.Data;
+            if (_seciliKatGorevlisiId == 0 && _katGorevlileri.Count > 0) _seciliKatGorevlisiId = _katGorevlileri[0].PersonelID;
+        }
+    }
+
+    private async Task KonaklamaAcAsync(int konaklamaId)
+    {
+        _sekme = "konaklama";
+        await KonaklamaDetayYukleAsync(konaklamaId);
+    }
+
+    private async Task KonaklamaDetayYukleAsync(int konaklamaId)
+    {
+        _hata = null;
+        var res = await Api.GetAsync<KonaklamaDetayDto>($"api/konaklama/{konaklamaId}");
+        if (res.Success) _seciliDetay = res.Data;
+        else _hata = res.ErrorMessage;
+    }
+
+    private async Task CheckInYapAsync(int rezervasyonId)
+    {
+        _hata = null;
+        _basari = null;
+        var res = await Api.PostAsync<KonaklamaDetayDto>("api/konaklama/check-in", new CheckInRequestDto { RezervasyonID = rezervasyonId });
+        if (!res.Success || res.Data is null)
+        {
+            _hata = res.ErrorMessage;
+            return;
+        }
+
+        _basari = $"Oda {res.Data.Bilgi.OdaNo} için check-in tamamlandı (trigger odayı 'dolu' yaptı).";
+        await HepsiniYukleAsync();
+    }
+
+    private async Task HizmetEkleAsync()
+    {
+        if (_seciliDetay is null || _seciliHizmetId <= 0) return;
+        _hata = null;
+        _basari = null;
+
+        var res = await Api.PostAsync<KonaklamaDetayDto>(
+            $"api/konaklama/{_seciliDetay.Bilgi.KonaklamaID}/hizmet",
+            new HizmetEkleRequestDto { EkHizmetID = _seciliHizmetId, Adet = _hizmetAdet });
+
+        if (!res.Success || res.Data is null)
+        {
+            _hata = res.ErrorMessage;
+            return;
+        }
+
+        _seciliDetay = res.Data;
+        _basari = "Ek hizmet hesaba işlendi ve toplam tutar güncellendi.";
+    }
+
+    private async Task CheckOutYapAsync(string yontem)
+    {
+        if (_seciliDetay is null) return;
+        _hata = null;
+        _basari = null;
+
+        var konaklamaId = _seciliDetay.Bilgi.KonaklamaID;
+        var odaNo = _seciliDetay.Bilgi.OdaNo;
+
+        var res = await Api.PostAsync<KonaklamaTutarDto>(
+            $"api/konaklama/{konaklamaId}/check-out",
+            new CheckOutRequestDto { OdemeYontemi = yontem });
+
+        if (!res.Success || res.Data is null)
+        {
+            _hata = res.ErrorMessage;
+            await KonaklamaDetayYukleAsync(konaklamaId);
+            return;
+        }
+
+        _basari = $"Oda {odaNo} check-out tamamlandı! Tahsil edilen: {res.Data.Odenen:N2} ₺. Oda otomatik 'temizlikte' durumuna alındı.";
+        _seciliDetay = null;
+        await HepsiniYukleAsync();
+    }
+
+    private async Task OnaylaAsync(int rezervasyonId)
+    {
+        _hata = null;
+        _basari = null;
+
+        var res = await Api.PostAsync<RezervasyonOnaySonucDto>($"api/rezervasyon/{rezervasyonId}/onayla");
+        if (!res.Success || res.Data is null)
+        {
+            _hata = res.ErrorMessage;
+            return;
+        }
+
+        _basari = $"Rezervasyon ({res.Data.Rezervasyon.RezervasyonKodu}) onaylandı. E-posta durumu: {res.Data.EpostaDurumu}";
+        await HepsiniYukleAsync();
+    }
+
+    private async Task IptalEtAsync(int rezervasyonId)
+    {
+        _hata = null;
+        _basari = null;
+
+        var res = await Api.PostAsync<RezervasyonDetayDto>($"api/rezervasyon/{rezervasyonId}/iptal");
+        if (!res.Success)
+        {
+            _hata = res.ErrorMessage;
+            return;
+        }
+
+        _basari = "Rezervasyon iptal edildi.";
+        await HepsiniYukleAsync();
+    }
+
+    private async Task TemizlikTamamlaAsync(int odaId)
+    {
+        if (_seciliKatGorevlisiId <= 0)
+        {
+            _hata = "Lütfen bir kat görevlisi seçiniz.";
+            return;
+        }
+
+        _hata = null;
+        _basari = null;
+
+        var res = await Api.PostAsync<TemizlikKaydiDetayDto>("api/temizlikkaydi", new TemizlikKaydiCreateDto
+        {
+            OdaID = odaId,
+            PersonelID = _seciliKatGorevlisiId,
+            Durum = "tamamlandi"
+        });
+
+        if (!res.Success)
+        {
+            _hata = res.ErrorMessage;
+            return;
+        }
+
+        _basari = "Temizlik kaydı tamamlandı olarak işlendi (trigger odayı otomatik 'bos' yaptı).";
+        await HepsiniYukleAsync();
+    }
+}

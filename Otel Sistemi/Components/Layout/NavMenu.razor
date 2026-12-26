@@ -1,29 +1,84 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">Otel Sistemi</a>
-    </div>
+﻿@implements IDisposable
+@inject AuthStateService AuthState
+
+<div class="brand-box">
+    <a href="/" class="brand-link">
+        <div class="brand-emblem">
+            <i class="bi bi-building-fill"></i>
+        </div>
+        <div>
+            <div class="brand-title">Grand Horizon</div>
+            <div class="brand-sub">OTEL YÖNETİM SİSTEMİ</div>
+        </div>
+    </a>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler"/>
+<nav class="nav-list">
+    <div class="nav-section">Keşfet</div>
+    <NavLink class="otel-nav-link" href="" Match="NavLinkMatch.All">
+        <i class="bi bi-house-door"></i>
+        <span>Ana Sayfa</span>
+    </NavLink>
+    <NavLink class="otel-nav-link" href="oda-ara">
+        <i class="bi bi-search"></i>
+        <span>Boş Oda Ara</span>
+    </NavLink>
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
+    @if (AuthState.IsMisafir)
+    {
+        <div class="nav-section">Misafir Alanı</div>
+        <NavLink class="otel-nav-link" href="rezervasyonlarim">
+            <i class="bi bi-calendar2-check"></i>
+            <span>Rezervasyonlarım</span>
+        </NavLink>
+    }
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
+    @if (AuthState.IsPersonel)
+    {
+        <div class="nav-section">Operasyon</div>
+        <NavLink class="otel-nav-link" href="resepsiyon">
+            <i class="bi bi-bell-fill"></i>
+            <span>Resepsiyon Paneli</span>
+        </NavLink>
+    }
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
-    </nav>
-</div>
+    @if (AuthState.IsYonetici)
+    {
+        <div class="nav-section">Yönetim</div>
+        <NavLink class="otel-nav-link" href="yonetim">
+            <i class="bi bi-sliders"></i>
+            <span>Yönetim Merkezi</span>
+        </NavLink>
+        <NavLink class="otel-nav-link" href="raporlar">
+            <i class="bi bi-bar-chart-line-fill"></i>
+            <span>Raporlar &amp; Grafikler</span>
+        </NavLink>
+    }
+
+    @if (!AuthState.IsAuthenticated)
+    {
+        <div class="nav-section">Hesap</div>
+        <NavLink class="otel-nav-link" href="giris">
+            <i class="bi bi-box-arrow-in-right"></i>
+            <span>Giriş Yap</span>
+        </NavLink>
+        <NavLink class="otel-nav-link" href="kayit">
+            <i class="bi bi-person-plus"></i>
+            <span>Misafir Kayıt</span>
+        </NavLink>
+    }
+</nav>
+
+@code {
+    protected override void OnInitialized()
+    {
+        AuthState.OnChange += HandleChange;
+    }
+
+    private void HandleChange() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        AuthState.OnChange -= HandleChange;
+    }
+}

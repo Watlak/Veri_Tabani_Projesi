@@ -1,0 +1,111 @@
+@page "/kayit"
+@inject ApiClient Api
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+<PageTitle>Misafir Kayıt · Grand Horizon Otel</PageTitle>
+
+<div class="row justify-content-center py-3">
+    <div class="col-lg-7">
+        <div class="otel-card p-4 p-md-5">
+            <div class="mb-4">
+                <h2 class="page-title">Misafir Kaydı Oluştur</h2>
+                <p class="page-subtitle mb-0">Kayıt olarak oda arayabilir, rezervasyon oluşturabilir ve geçmiş konaklamalarınızı takip edebilirsiniz.</p>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_hata))
+            {
+                <div class="alert alert-danger small">@_hata</div>
+            }
+
+            <EditForm Model="_model" OnValidSubmit="KayitOlAsync">
+                <DataAnnotationsValidator/>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Ad *</label>
+                        <InputText class="form-control" @bind-Value="_model.Ad"/>
+                        <ValidationMessage For="() => _model.Ad"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Soyad *</label>
+                        <InputText class="form-control" @bind-Value="_model.Soyad"/>
+                        <ValidationMessage For="() => _model.Soyad"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">TC Kimlik No (11 Hane)</label>
+                        <InputText class="form-control" @bind-Value="_model.TCKimlikNo" placeholder="TC veya Pasaport zorunlu"/>
+                        <ValidationMessage For="() => _model.TCKimlikNo"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Pasaport No</label>
+                        <InputText class="form-control" @bind-Value="_model.PasaportNo" placeholder="Yabancı uyruklu ise"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Telefon *</label>
+                        <InputText class="form-control" @bind-Value="_model.Telefon" placeholder="0555 000 00 00"/>
+                        <ValidationMessage For="() => _model.Telefon"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Doğum Tarihi *</label>
+                        <InputDate class="form-control" @bind-Value="_model.DogumTarihi"/>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">E-posta *</label>
+                        <InputText class="form-control" @bind-Value="_model.Eposta" placeholder="ornek@eposta.com"/>
+                        <ValidationMessage For="() => _model.Eposta"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Kullanıcı Adı *</label>
+                        <InputText class="form-control" @bind-Value="_model.KullaniciAdi"/>
+                        <ValidationMessage For="() => _model.KullaniciAdi"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Şifre (En az 6 karakter) *</label>
+                        <InputText type="password" class="form-control" @bind-Value="_model.Sifre"/>
+                        <ValidationMessage For="() => _model.Sifre"/>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-4">
+                    <a href="/giris" class="small text-decoration-none">Zaten hesabım var, giriş yap</a>
+                    <button type="submit" class="btn btn-gold px-4" disabled="@_yukleniyor">
+                        @if (_yukleniyor)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Kayıt Ol ve Giriş Yap
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly RegisterRequestDto _model = new()
+    {
+        DogumTarihi = new DateTime(1998, 1, 1)
+    };
+
+    private string? _hata;
+    private bool _yukleniyor;
+
+    private async Task KayitOlAsync()
+    {
+        _hata = null;
+        _yukleniyor = true;
+
+        var res = await Api.PostAsync<AuthResponseDto>("api/auth/register", _model);
+        _yukleniyor = false;
+
+        if (!res.Success || res.Data is null)
+        {
+            _hata = res.ErrorMessage ?? "Kayıt sırasında hata oluştu.";
+            return;
+        }
+
+        await AuthState.SetAuthAsync(res.Data);
+        Navigation.NavigateTo("/oda-ara");
+    }
+}
